@@ -1,0 +1,196 @@
+const assert = require('assert');
+const { DalmutiGame, createDeck, validatePlay } = require('../server/gameEngine');
+const aiBot = require('../server/aiBot');
+
+function testDeckComposition() {
+  const deck = createDeck();
+  assert.strictEqual(deck.length, 80, 'Deck must have exactly 80 cards');
+  for (let rank = 1; rank <= 12; rank++) {
+    const count = deck.filter((c) => c.rank === rank).length;
+    assert.strictEqual(count, rank, `Rank ${rank} must have ${rank} cards`);
+  }
+  const jesters = deck.filter((c) => c.rank === 13).length;
+  assert.strictEqual(jesters, 2, 'Deck must have 2 Jesters');
+  console.log('✅ testDeckComposition passed');
+}
+
+function testPlayValidation() {
+  const hand = [
+    { id: 'c_5_0', rank: 5 },
+    { id: 'c_5_1', rank: 5 },
+    { id: 'c_8_0', rank: 8 },
+    { id: 'c_13_0', rank: 13 },
+    { id: 'c_13_1', rank: 13 },
+  ];
+
+  // Lead with 5 + jester = two 5s
+  const r1 = validatePlay(hand, ['c_5_0', 'c_13_0'], null);
+  assert.strictEqual(r1.valid, true);
+  assert.strictEqual(r1.playRank, 5);
+  assert.strictEqual(r1.count, 2);
+
+  // Mixed normal ranks must fail
+  const r2 = validatePlay(hand, ['c_5_0', 'c_8_0'], null);
+  assert.strictEqual(r2.valid, false);
+
+  // Follow two 8s with two 5s -> valid
+  const table = { playRank: 8, count: 2 };
+  const r3 = validatePlay(hand, ['c_5_0', 'c_5_1'], table);
+  assert.strictEqual(r3.valid, true);
+
+  // Follow two 8s with one 5 -> invalid count
+  const r4 = validatePlay(hand, ['c_5_0'], table);
+  assert.strictEqual(r4.valid, false);
+
+  // Follow two 8s with two Jesters (rank 13) -> invalid rank
+  const r5 = validatePlay(hand, ['c_13_0', 'c_13_1'], table);
+  assert.strictEqual(r5.valid, false);
+
+  // Lead with Jesters alone -> valid (rank 13)
+  const r6 = validatePlay(hand, ['c_13_0', 'c_13_1'], null);
+  assert.strictEqual(r6.valid, true);
+  assert.strictEqual(r6.playRank, 13);
+
+  console.log('✅ testPlayValidation passed');
+}
+
+function testFullMultiRoundSimulation() {
+  const game = new DalmutiGame('TEST01', 'p1');
+  for (let i = 1; i <= 5; i++) {
+    const res = game.addPlayer({ id: `p${i}`, name: `Player${i}`, isBot: true });
+    assert.strictEqual(res.ok, true);
+  }
+
+  assert.strictEqual(game.startGame().ok, true);
+  assert.strictEqual(game.phase, 'playing');
+
+  // Play 3 full rounds with AI bots
+  for (let roundNum = 1; roundNum <= 3; roundNum++) {
+    assert.strictEqual(game.round, roundNum);
+
+    if (game.phase === 'revolution') {
+      const candId = game.revolutionCandidateId;
+      const declare = aiBot.decideRevolution(game, candId);
+      assert.strictEqual(game.resolveRevolution(candId, declare).ok, true);
+    }
+
+    if (game.phase === 'taxation') {
+      const pairs = [...game.taxState.pairs];
+      for (const pair of pairs) {
+        const dalmuti = game.getPlayer(pair.dalmutiId);
+        const returnIds = aiBot.chooseTaxReturn(dalmuti.hand, pair.count);
+        assert.strictEqual(game.submitTaxReturn(dalmuti.id, returnIds).ok, true);
+      }
+      assert.strictEqual(game.phase, 'playing');
+    }
+
+    let steps = 0;
+    while (game.phase === 'playing') {
+      steps++;
+      assert(steps < 2000, 'Game loop exceeded safety limit');
+      const active = game.players[game.currentTurnIndex];
+      const chosen = aiBot.choosePlay(active.hand, game.table);
+      if (chosen && chosen.length > 0) {
+        const r = game.playCards(active.id, chosen);
+        assert.strictEqual(r.ok, true, `AI play failed: ${r.reason}`);
+      } else {
+        const r = game.passTurn(active.id);
+        assert.strictEqual(r.ok, true, `AI pass failed: ${r.reason}`);
+      }
+    }
+
+    assert.strictEqual(game.phase, 'round_end');
+    assert.strictEqual(game.finishOrder.length, 5);
+
+    if (roundNum < 3) {
+      assert.strictEqual(game.startNextRound().ok, true);
+    }
+  }
+
+  console.log('✅ testFullMultiRoundSimulation (3 full rounds, 5 bots) passed');
+}
+
+function testGreaterRevolutionReversesRanks() {
+  const game = new DalmutiGame('REV001', 'p1', 'classic');
+  for (let i = 1; i <= 4; i++) {
+    game.addPlayer({ id: `p${i}`, name: `P${i}`, isBot: false });
+  }
+  game.startGame();
+  // Simulate end of round 1
+  game.finishOrder = ['p1', 'p2', 'p3', 'p4'];
+  game.finishRound();
+  game.startNextRound();
+
+  // Force Greater Peon (index 3) to hold both Jesters and enter revolution
+  const greaterPeon = game.players[3];
+  const greatDalmuti = game.players[0];
+  game.phase = 'revolution';
+  game.revolutionCandidateId = greaterPeon.id;
+
+  const res = game.resolveRevolution(greaterPeon.id, true);
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.greater, true);
+  assert.strictEqual(game.players[0].id, greaterPeon.id, 'Greater Peon must become Great Dalmuti');
+  assert.strictEqual(game.players[3].id, greatDalmuti.id, 'Great Dalmuti must become Greater Peon');
+  assert.strictEqual(game.phase, 'playing', 'Taxation must be skipped after revolution');
+
+  console.log('✅ testGreaterRevolutionReversesRanks passed');
+}
+
+function testHouseRuleRevolutionAndReversedRanks() {
+  const game = new DalmutiGame('HOUSE1', 'p1', 'house');
+  for (let i = 1; i <= 4; i++) {
+    game.addPlayer({ id: `p${i}`, name: `P${i}`, isBot: false });
+  }
+  game.startGame();
+
+  const leader = game.players[0];
+  const nextPlayer = game.players[1];
+
+  // Give leader both Jesters + rank 5 + rank 12
+  leader.hand = [
+    { id: 'c_5_0', rank: 5 },
+    { id: 'c_12_0', rank: 12 },
+    { id: 'c_13_0', rank: 13 },
+    { id: 'c_13_1', rank: 13 },
+  ];
+  nextPlayer.hand = [
+    { id: 'c_1_0', rank: 1 },
+    { id: 'c_10_0', rank: 10 },
+  ];
+
+  // Cannot declare when it's not your turn
+  const wrongTurn = game.declareInGameRevolution(nextPlayer.id);
+  assert.strictEqual(wrongTurn.ok, false);
+
+  // Leader declares house revolution on their turn
+  const rev = game.declareInGameRevolution(leader.id);
+  assert.strictEqual(rev.ok, true);
+  assert.strictEqual(game.isReversed, true);
+  assert.strictEqual(leader.hand.filter((c) => c.rank === 13).length, 0, 'Jesters must be consumed');
+  assert.strictEqual(game.currentTurnIndex, 0, 'Leader keeps turn after declaring Revolution');
+
+  // Leader leads with 5
+  assert.strictEqual(game.playCards(leader.id, ['c_5_0']).ok, true);
+
+  // Next player tries to play 1 (normally strongest) -> MUST FAIL in reversed mode!
+  const failPlay = game.playCards(nextPlayer.id, ['c_1_0']);
+  assert.strictEqual(failPlay.ok, false, 'Rank 1 must NOT beat rank 5 in reversed mode');
+
+  // Next player plays 10 -> MUST SUCCEED in reversed mode!
+  const okPlay = game.playCards(nextPlayer.id, ['c_10_0']);
+  assert.strictEqual(okPlay.ok, true, 'Rank 10 must beat rank 5 in reversed mode');
+
+  // Verify reversed AI bot play works cleanly
+  const botChoice = aiBot.choosePlay([{ id: 'c_12_1', rank: 12 }, { id: 'c_2_0', rank: 2 }], { playRank: 10, count: 1 }, true);
+  assert.deepStrictEqual(botChoice, ['c_12_1'], 'Bot must choose 12 to beat 10 in reversed mode');
+
+  console.log('✅ testHouseRuleRevolutionAndReversedRanks passed');
+}
+
+testDeckComposition();
+testPlayValidation();
+testFullMultiRoundSimulation();
+testGreaterRevolutionReversesRanks();
+testHouseRuleRevolutionAndReversedRanks();
+console.log('🎉 All Dalmuti engine tests passed!');

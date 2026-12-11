@@ -1,0 +1,14 @@
+{
+  "name": "dalmuti-online",
+  "version": "1.0.0",
+  "description": "실시간 멀티플레이어 달무티(The Great Dalmuti) 웹게임",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node tests/engine.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>달무티 온라인 | The Great Dalmuti</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- ==================== HOME VIEW ==================== -->
+    <section id="view-home" class="view active">
+      <div class="home-container">
+        <header class="hero">
+          <div class="hero-crown">👑</div>
+          <h1 class="hero-title">THE GREAT DALMUTI</h1>
+          <p class="hero-subtitle">달무티 온라인 · 실시간 멀티플레이어 계급 카드 게임</p>
+          <button id="btn-home-rules" class="btn btn-ghost btn-sm">📜 게임 규칙 보기</button>
+        </header>
+
+        <div class="home-nick-bar card-panel">
+          <label for="input-nickname">내 닉네임</label>
+          <input id="input-nickname" type="text" maxlength="14" placeholder="닉네임을 입력하세요 (예: 달무티왕)" />
+        </div>
+
+        <div class="home-grid">
+          <!-- Create Room -->
+          <div class="card-panel">
+            <h2>🏰 새 방 만들기</h2>
+            <div class="form-group">
+              <label for="input-room-name">방 이름</label>
+              <input id="input-room-name" type="text" maxlength="24" placeholder="예: 왕궁 연회장" />
+            </div>
+            <div class="form-group">
+              <label for="select-rule-mode">게임 룰 선택</label>
+              <select id="select-rule-mode">
+                <option value="house" selected>🔥 우리룰 (조커 2장 레볼루션 · 숫자 역전)</option>
+                <option value="classic">📜 정통 룰 (세금 면제 혁명 · 대혁명)</option>
+              </select>
+            </div>
+            <div class="form-group checkbox-row">
+              <input id="check-public" type="checkbox" checked />
+              <label for="check-public">공개 방으로 목록에 표시</label>
+            </div>
+            <button id="btn-create-room" class="btn btn-gold btn-full">방 만들기</button>
+          </div>
+
+          <!-- Join Room -->
+          <div class="card-panel">
+            <h2>🔑 방 코드로 입장</h2>
+            <div class="form-group">
+              <label for="input-room-code">6자리 방 코드</label>
+              <input id="input-room-code" type="text" maxlength="6" placeholder="예: A7K9PQ" style="text-transform:uppercase; letter-spacing: 0.18em; font-weight:700;" />
+            </div>
+            <p class="hint-text">친구에게 받은 초대 링크나 방 코드를 입력하세요.</p>
+            <button id="btn-join-room" class="btn btn-primary btn-full">방 입장하기</button>
+          </div>
+        </div>
+
+        <!-- Public Rooms -->
+        <div class="card-panel public-rooms-panel">
+          <div class="panel-header">
+            <h2>🌐 공개 방 목록</h2>
+            <button id="btn-refresh-rooms" class="btn btn-ghost btn-xs">새로고침</button>
+          </div>
+          <div id="public-rooms-list" class="rooms-list">
+            <div class="empty-state">현재 열려있는 공개 방이 없습니다. 새 방을 만들어보세요!</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== LOBBY VIEW ==================== -->
+    <section id="view-lobby" class="view">
+      <div class="lobby-container">
+        <header class="lobby-header card-panel">
+          <div>
+            <div class="lobby-badges">
+              <span class="badge badge-gold">대기실</span>
+              <span id="lobby-rule-badge" class="badge badge-crimson">🔥 우리룰</span>
+            </div>
+            <h2 id="lobby-room-name">왕궁 연회장</h2>
+          </div>
+          <div class="lobby-code-box">
+            <span class="code-label">방 코드</span>
+            <strong id="lobby-room-code">------</strong>
+            <button id="btn-copy-code" class="btn btn-ghost btn-xs">코드 복사</button>
+            <button id="btn-copy-link" class="btn btn-gold btn-xs">초대 링크 복사</button>
+            <button id="btn-lobby-leave" class="btn btn-danger btn-xs">나가기</button>
+          </div>
+        </header>
+
+        <div class="lobby-main">
+          <div class="card-panel lobby-players-panel">
+            <div class="panel-header">
+              <h3>참가자 (<span id="lobby-player-count">0</span>/8)</h3>
+              <span class="hint-inline">최소 3명 · 권장 4~8명</span>
+            </div>
+            <div id="lobby-players-grid" class="lobby-players-grid"></div>
+
+            <div id="lobby-host-controls" class="lobby-controls">
+              <div class="lobby-rule-toggle">
+                <label for="lobby-rule-select">룰 설정:</label>
+                <select id="lobby-rule-select">
+                  <option value="house">🔥 우리룰 (숫자 역전)</option>
+                  <option value="classic">📜 정통 룰</option>
+                </select>
+              </div>
+              <button id="btn-add-bot" class="btn btn-secondary">🤖 AI 봇 추가</button>
+              <button id="btn-start-game" class="btn btn-gold btn-lg">⚔️ 게임 시작</button>
+            </div>
+            <div id="lobby-guest-notice" class="guest-notice hidden">
+              방장이 게임을 시작할 때까지 기다리고 있습니다...
+            </div>
+          </div>
+
+          <div class="card-panel lobby-chat-panel">
+            <h3>💬 대기실 채팅</h3>
+            <div id="lobby-chat-messages" class="chat-messages"></div>
+            <form id="lobby-chat-form" class="chat-form">
+              <input id="lobby-chat-input" type="text" maxlength="180" placeholder="메시지 입력..." autocomplete="off" />
+              <button type="submit" class="btn btn-primary btn-sm">전송</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== GAME VIEW ==================== -->
+    <section id="view-game" class="view">
+      <!-- Top HUD -->
+      <header class="game-hud">
+        <div class="hud-left">
+          <span class="hud-brand">👑 DALMUTI</span>
+          <span id="hud-round" class="badge badge-gold">제 1 라운드</span>
+          <span id="hud-rule-badge" class="badge badge-dark">🔥 우리룰</span>
+          <span id="hud-reversed-badge" class="badge badge-reversed hidden">🔄 숫자 역전 (12 최강!)</span>
+          <span id="hud-room-code" class="badge badge-dark">------</span>
+        </div>
+        <div class="hud-center">
+          <span id="hud-phase-banner" class="phase-banner">게임 진행 중</span>
+        </div>
+        <div class="hud-right">
+          <button id="btn-toggle-sound" class="btn btn-ghost btn-xs" title="효과음 켜기/끄기">🔊 효과음</button>
+          <button id="btn-game-rules" class="btn btn-ghost btn-xs">📜 규칙</button>
+          <button id="btn-toggle-sidebar" class="btn btn-ghost btn-xs">💬 채팅/로그</button>
+          <button id="btn-game-leave" class="btn btn-danger btn-xs">나가기</button>
+        </div>
+      </header>
+
+      <div class="game-layout">
+        <!-- Main Felt Table Area -->
+        <div class="game-stage">
+          <!-- Opponents Strip -->
+          <div id="opponents-bar" class="opponents-bar"></div>
+
+          <!-- Center Royal Table -->
+          <div class="royal-table">
+            <!-- Floating Reactions Layer -->
+            <div id="reactions-layer" class="reactions-layer"></div>
+
+            <!-- Table Info & Played Cards -->
+            <div id="table-center" class="table-center">
+              <div id="table-status" class="table-status">선공 차례입니다</div>
+              <div id="table-cards" class="table-cards"></div>
+              <div id="table-meta" class="table-meta"></div>
+            </div>
+
+            <!-- Revolution Overlay -->
+            <div id="overlay-revolution" class="table-overlay hidden">
+              <div class="overlay-card revolution-card">
+                <div class="overlay-icon">🃏🔥</div>
+                <h3 id="rev-title">혁명의 기회!</h3>
+                <p id="rev-desc"></p>
+                <div id="rev-actions" class="overlay-actions">
+                  <button id="btn-rev-declare" class="btn btn-danger btn-lg">🔥 혁명 선언!</button>
+                  <button id="btn-rev-skip" class="btn btn-secondary">그냥 진행</button>
+                </div>
+                <p id="rev-waiting" class="hint-text hidden">결정을 기다리는 중...</p>
+              </div>
+            </div>
+
+            <!-- Taxation Overlay -->
+            <div id="overlay-tax" class="table-overlay hidden">
+              <div class="overlay-card tax-card">
+                <div class="overlay-icon">💰</div>
+                <h3>세금 징수 단계</h3>
+                <div id="tax-pairs-status" class="tax-pairs-status"></div>
+                <div id="tax-my-prompt" class="tax-my-prompt hidden">
+                  <p id="tax-prompt-text"></p>
+                  <div id="tax-received-preview" class="tax-received-preview"></div>
+                  <p class="tax-instruction">아래 손패에서 돌려줄 카드를 선택한 뒤 확정하세요.</p>
+                  <button id="btn-tax-submit" class="btn btn-gold" disabled>세금 교환 확정</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Round End Overlay -->
+            <div id="overlay-round-end" class="table-overlay hidden">
+              <div class="overlay-card round-end-card">
+                <div class="overlay-icon">🏆</div>
+                <h3 id="round-end-title">제 1 라운드 종료!</h3>
+                <div id="round-end-table" class="round-end-table"></div>
+                <div id="round-end-host-actions" class="overlay-actions hidden">
+                  <button id="btn-next-round" class="btn btn-gold btn-lg">다음 라운드 시작</button>
+                  <button id="btn-back-lobby" class="btn btn-secondary">대기실로</button>
+                </div>
+                <p id="round-end-guest-wait" class="hint-text hidden">방장이 다음 라운드를 시작할 때까지 기다리는 중...</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Player Hand & Controls Dock -->
+          <div class="player-dock">
+            <div class="dock-top-bar">
+              <div id="my-status-pill" class="my-status-pill">
+                <span id="my-role-badge" class="role-badge">👑 위대한 달무티</span>
+                <span id="my-name-label" class="my-name">나</span>
+                <span id="my-score-label" class="my-score">0점</span>
+                <span id="my-turn-indicator" class="turn-indicator hidden">✨ 내 차례!</span>
+              </div>
+
+              <div id="play-feedback" class="play-feedback">카드를 선택하세요</div>
+
+              <div class="action-buttons">
+                <button id="btn-house-revolution" class="btn btn-revolution hidden">🔥 레볼루션 선언!</button>
+                <button id="btn-clear-selection" class="btn btn-ghost btn-sm" disabled>선택 해제</button>
+                <button id="btn-pass" class="btn btn-secondary" disabled>패스</button>
+                <button id="btn-play" class="btn btn-gold" disabled>카드 내기</button>
+              </div>
+            </div>
+
+            <div id="my-hand" class="my-hand"></div>
+
+            <div class="dock-bottom-bar">
+              <div class="quick-reactions">
+                <span class="reactions-label">감정표현:</span>
+                <button class="react-btn" data-emoji="👑" data-label="달무티 만세!">👑</button>
+                <button class="react-btn" data-emoji="🔥" data-label="혁명이다!">🔥</button>
+                <button class="react-btn" data-emoji="😭" data-label="세금 너무해...">😭</button>
+                <button class="react-btn" data-emoji="😎" data-label="가뿐하군">😎</button>
+                <button class="react-btn" data-emoji="👏" data-label="나이스!">👏</button>
+                <button class="react-btn" data-emoji="🤔" data-label="음...">🤔</button>
+              </div>
+              <div class="hand-tip">💡 팁: 카드를 더블클릭하면 같은 숫자를 자동으로 선택합니다</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Collapsible Side Drawer (Chat + Log) -->
+        <aside id="game-sidebar" class="game-sidebar">
+          <div class="sidebar-tabs">
+            <button class="sidebar-tab active" data-tab="chat">💬 채팅</button>
+            <button class="sidebar-tab" data-tab="log">📜 게임 로그</button>
+          </div>
+          <div id="tab-chat" class="sidebar-pane active">
+            <div id="game-chat-messages" class="chat-messages"></div>
+            <form id="game-chat-form" class="chat-form">
+              <input id="game-chat-input" type="text" maxlength="180" placeholder="채팅 입력..." autocomplete="off" />
+              <button type="submit" class="btn btn-primary btn-sm">전송</button>
+            </form>
+          </div>
+          <div id="tab-log" class="sidebar-pane">
+            <div id="game-log-list" class="log-list"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== RULES MODAL ==================== -->
+  <div id="modal-rules" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content card-panel">
+      <div class="panel-header">
+        <h2>📜 달무티 (The Great Dalmuti) 게임 규칙</h2>
+        <button id="btn-close-rules" class="btn btn-ghost btn-xs">✕</button>
+      </div>
+      <div class="rules-body">
+        <div class="rule-block">
+          <h4>1. 카드 구성 (총 80장)</h4>
+          <p>숫자가 <strong>낮을수록 높은 계급(강한 카드)</strong>입니다. 각 숫자는 그 숫자만큼의 장수가 들어있습니다.</p>
+          <p class="rule-list-inline">1 달무티(1장) · 2 대주교(2장) · 3 시종장(3장) · … · 12 농노(12장) · <strong>🃏 어릿광대(2장, 와일드카드)</strong></p>
+        </div>
+        <div class="rule-block">
+          <h4>2. 카드 내기 & 트릭 승리</h4>
+          <ul>
+            <li>선공은 <strong>같은 숫자 카드 1장 이상</strong>을 원하는 만큼 낼 수 있습니다.</li>
+            <li>다음 사람은 <strong>같은 장수</strong>이면서 <strong>더 낮은 숫자(더 높은 계급)</strong>의 카드를 내거나 <strong>패스</strong>합니다.</li>
+            <li><strong>어릿광대(13)</strong>는 다른 카드와 함께 내면 그 숫자로 변신합니다. 단독으로 낼 때는 가장 약한 13으로 취급됩니다.</li>
+            <li>다른 모든 플레이어가 패스하면 마지막으로 카드를 낸 사람이 새로운 선공을 가져갑니다.</li>
+          </ul>
+        </div>
+        <div class="rule-block">
+          <h4>3. 신분과 세금 (2라운드부터)</h4>
+          <ul>
+            <li>손패를 가장 먼저 털어낸 순서대로 다음 라운드 신분이 정해집니다: <strong>👑 위대한 달무티 → ⚜️ 작은 달무티 → 🏘️ 평민 → 🪓 작은 농노 → ⛓️ 위대한 농노</strong>.</li>
+            <li><strong>세금 교환:</strong> 위대한 농노는 자신의 <strong>가장 좋은 카드 2장</strong>을 위대한 달무티에게 바치고, 달무티는 원하지 않는 카드 2장을 돌려줍니다. (작은 농노 ↔ 작은 달무티는 1장 교환)</li>
+          </ul>
+        </div>
+        <div class="rule-block">
+          <h4>4. 혁명 / 레볼루션 🔥 (방 설정에서 선택 가능)</h4>
+          <ul>
+            <li><strong>🔥 우리룰 (조커 2장 레볼루션 · 숫자 역전):</strong> 게임 중 <strong>자기 차례</strong>에 어릿광대(조커) 2장을 모두 가지고 있다면 <strong>레볼루션</strong>을 선언할 수 있습니다. 조커 2장을 소모하고 테이블이 초기화되며 내가 다시 선공을 잡습니다. 그 순간부터 라운드 끝까지 <strong>숫자 순위가 역전되어 12(농노)가 가장 강하고 1(달무티)이 가장 약한 카드</strong>가 됩니다!</li>
+            <li><strong>📜 정통 룰 (세금 면제 혁명):</strong> 2라운드 이후 세금 징수 전, 어릿광대 2장을 보유한 플레이어가 혁명을 선언해 세금을 면제할 수 있습니다. 위대한 농노가 선언하면 <strong>대혁명</strong>으로 전원 신분이 뒤집힙니다.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/sound.js"></script>
+  <script src="/js/cards.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
