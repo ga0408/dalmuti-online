@@ -353,12 +353,27 @@
   $('btn-close-rules').addEventListener('click', closeRules);
   document.querySelector('#modal-rules .modal-backdrop').addEventListener('click', closeRules);
 
+  function isSidebarOpen() {
+    const sidebar = $('game-sidebar');
+    if (window.innerWidth <= 860) {
+      return sidebar.classList.contains('mobile-open');
+    }
+    return !sidebar.classList.contains('collapsed');
+  }
+
   function setSidebarOpen(open) {
     const sidebar = $('game-sidebar');
     const backdrop = $('sidebar-backdrop');
-    sidebar.classList.toggle('collapsed', !open);
     const isMobile = window.innerWidth <= 860;
-    backdrop.classList.toggle('hidden', !(open && isMobile));
+    if (isMobile) {
+      sidebar.classList.toggle('mobile-open', open);
+      sidebar.classList.toggle('collapsed', !open);
+      backdrop.classList.toggle('hidden', !open);
+    } else {
+      sidebar.classList.toggle('collapsed', !open);
+      sidebar.classList.remove('mobile-open');
+      backdrop.classList.add('hidden');
+    }
     if (open) {
       $('chat-unread-dot').classList.add('hidden');
     }
@@ -370,8 +385,7 @@
   }
 
   $('btn-toggle-sidebar').addEventListener('click', () => {
-    const isCollapsed = $('game-sidebar').classList.contains('collapsed');
-    setSidebarOpen(isCollapsed);
+    setSidebarOpen(!isSidebarOpen());
   });
 
   $('btn-close-sidebar').addEventListener('click', () => setSidebarOpen(false));
@@ -429,7 +443,7 @@
 
   socket.on('chat_message', (msg) => {
     appendChatMsg(msg);
-    if ($('game-sidebar').classList.contains('collapsed') && currentState && msg.playerId !== currentState.myId) {
+    if (!isSidebarOpen() && currentState && msg.playerId !== currentState.myId) {
       $('chat-unread-dot').classList.remove('hidden');
     }
   });

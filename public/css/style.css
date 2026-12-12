@@ -1790,6 +1790,7 @@ select:focus {
   }
 
   .game-sidebar {
+    display: none;
     position: fixed;
     right: 0;
     top: 0;
@@ -1797,6 +1798,10 @@ select:focus {
     width: min(85vw, 310px);
     z-index: 60;
     box-shadow: -10px 0 30px rgba(0, 0, 0, 0.7);
+  }
+
+  .game-sidebar.mobile-open {
+    display: flex;
   }
 
   .sidebar-close-btn {

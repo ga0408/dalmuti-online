@@ -14,7 +14,15 @@ const io = new Server(server, {
   cors: { origin: '*' },
 });
 
-app.use(express.static(path.join(__dirname, '..', 'public')));
+app.use(
+  express.static(path.join(__dirname, '..', 'public'), {
+    setHeaders(res, filePath) {
+      if (/\.(html|css|js)$/i.test(filePath)) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      }
+    },
+  })
+);
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, rooms: rooms.size });
