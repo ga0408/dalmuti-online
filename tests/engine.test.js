@@ -258,6 +258,54 @@ function testSpectatorFlow() {
   console.log('✅ testSpectatorFlow passed');
 }
 
+function testPassedPlayerSkippedUntilNewLead() {
+  const game = new DalmutiGame('PASS01', 'p1', 'house');
+  for (let i = 1; i <= 4; i++) {
+    game.addPlayer({ id: `p${i}`, name: `P${i}`, isBot: false });
+  }
+  game.startGame();
+
+  // Fix deterministic hands for seats 0,1,2,3
+  const [pA, pB, pC, pD] = game.players;
+  pA.hand = [{ id: 'a1', rank: 10 }, { id: 'a2', rank: 4 }, { id: 'a3', rank: 12 }];
+  pB.hand = [{ id: 'b1', rank: 2 }, { id: 'b2', rank: 11 }];
+  pC.hand = [{ id: 'c1', rank: 7 }, { id: 'c2', rank: 9 }];
+  pD.hand = [{ id: 'd1', rank: 11 }, { id: 'd2', rank: 12 }];
+
+  // A leads 10
+  assert.strictEqual(game.playCards(pA.id, ['a1']).ok, true);
+  assert.strictEqual(game.currentTurnIndex, 1);
+
+  // B passes -> B is out for this entire trick!
+  assert.strictEqual(game.passTurn(pB.id).ok, true);
+  assert.strictEqual(game.currentTurnIndex, 2);
+
+  // C plays 7
+  assert.strictEqual(game.playCards(pC.id, ['c1']).ok, true);
+  assert.strictEqual(game.currentTurnIndex, 3);
+
+  // D passes -> D is out for this entire trick!
+  assert.strictEqual(game.passTurn(pD.id).ok, true);
+  assert.strictEqual(game.currentTurnIndex, 0); // Back to A
+
+  // A plays 4 -> next turn MUST skip B (already passed) and go straight to C!
+  assert.strictEqual(game.playCards(pA.id, ['a2']).ok, true);
+  assert.strictEqual(game.currentTurnIndex, 2, 'B already passed and must be skipped!');
+
+  // C passes -> everyone else has passed -> trick ends, A leads fresh, B & D get turns again!
+  const endRes = game.passTurn(pC.id);
+  assert.strictEqual(endRes.ok, true);
+  assert.strictEqual(endRes.trickCleared, true);
+  assert.strictEqual(game.currentTurnIndex, 0);
+  assert.strictEqual(game.passedSinceLastPlay.size, 0, 'Passed set must reset on new lead');
+
+  // New lead: A plays 12 -> B gets a turn again!
+  assert.strictEqual(game.playCards(pA.id, ['a3']).ok, true);
+  assert.strictEqual(game.currentTurnIndex, 1, 'B must get a turn in the new trick');
+
+  console.log('✅ testPassedPlayerSkippedUntilNewLead passed');
+}
+
 testDeckComposition();
 testPlayValidation();
 testFullMultiRoundSimulation();
@@ -265,4 +313,5 @@ testGreaterRevolutionReversesRanks();
 testHouseRuleRevolutionAndReversedRanks();
 testCustomTributeAndLobbyRankings();
 testSpectatorFlow();
+testPassedPlayerSkippedUntilNewLead();
 console.log('🎉 All Dalmuti engine tests passed!');

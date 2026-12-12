@@ -780,6 +780,46 @@ class DalmutiGame {
     return -1;
   }
 
+  findNextEligibleInTrickIndex(fromIndex) {
+    const n = this.players.length;
+    for (let offset = 1; offset <= n; offset++) {
+      const idx = (fromIndex + offset) % n;
+      const p = this.players[idx];
+      if (p.hand.length > 0 && !this.passedSinceLastPlay.has(p.id)) {
+        return idx;
+      }
+    }
+    return -1;
+  }
+
+  resolveTrickEnd() {
+    const winner = this.getPlayer(this.lastPlayPlayerId);
+    let nextLeaderIdx;
+
+    if (winner && winner.hand.length > 0) {
+      nextLeaderIdx = this.getPlayerIndex(winner.id);
+      this.addLog(`✨ ${winner.name} 님이 트릭을 가져갑니다! 새로운 선공을 시작합니다.`, 'trick');
+    } else {
+      nextLeaderIdx = this.findNextActiveIndex(this.lastPlaySeatIndex);
+      const nextLeader = this.players[nextLeaderIdx];
+      this.addLog(
+        `✨ 모두 패스! ${nextLeader.name} 님이 새로운 선공을 이어받습니다.`,
+        'trick'
+      );
+    }
+
+    this.table = null;
+    this.lastPlayPlayerId = null;
+    this.lastPlaySeatIndex = -1;
+    this.passedSinceLastPlay = new Set();
+    this.currentTurnIndex = nextLeaderIdx;
+    this.lastAction = {
+      type: 'trick_win',
+      winnerId: this.players[nextLeaderIdx].id,
+      winnerName: this.players[nextLeaderIdx].name,
+    };
+  }
+
   playCards(playerId, cardIds) {
     if (this.phase !== 'playing') {
       return { ok: false, reason: '지금은 카드를 낼 수 있는 단계가 아닙니다.' };
@@ -799,7 +839,7 @@ class DalmutiGame {
     const playedIdSet = new Set(cardIds);
     currentPlayer.hand = currentPlayer.hand.filter((c) => !playedIdSet.has(c.id));
 
-    // Update table
+    // Update table (NOTE: do NOT clear passedSinceLastPlay — passed players stay out until next lead!)
     this.table = {
       playRank: validation.playRank,
       count: validation.count,
@@ -809,7 +849,6 @@ class DalmutiGame {
     };
     this.lastPlayPlayerId = currentPlayer.id;
     this.lastPlaySeatIndex = this.currentTurnIndex;
-    this.passedSinceLastPlay = new Set();
 
     const rankInfo = CARD_INFO[validation.playRank];
     const jesterNote = validation.jesterCount > 0 && validation.playRank !== 13
@@ -855,13 +894,16 @@ class DalmutiGame {
       return { ok: true, roundEnded: true, finishedNow };
     }
 
-    // If someone played rank 1 (Dalmuti), nobody can beat it! Still let turn flow or auto-win?
-    // Actually in Dalmuti, rank 1 cannot be beaten by anyone, so everyone else must pass.
-    // Let's advance normally OR auto-clear if playRank === 1?
-    // Advancing normally lets everyone see the epic Dalmuti play, or auto-winning immediately if playRank === 1 is super snappy!
-    // Wait: if the player played rank 1 AND didn't go out, they immediately win the trick!
-    // Wait: if we let players see the rank 1 card briefly or just advance turn normally, bots pass fast and humans can admire it (and pass with 1 click). Even better: let's keep standard turn flow so players clearly see the rank 1 card on the table!
-    this.currentTurnIndex = this.findNextActiveIndex(this.currentTurnIndex);
+    // Check if any other active non-passed player remains in this trick
+    const eligibleOthers = this.players.filter(
+      (p) => p.hand.length > 0 && p.id !== this.lastPlayPlayerId && !this.passedSinceLastPlay.has(p.id)
+    );
+    if (eligibleOthers.length === 0) {
+      this.resolveTrickEnd();
+      return { ok: true, roundEnded: false, finishedNow, trickCleared: true };
+    }
+
+    this.currentTurnIndex = this.findNextEligibleInTrickIndex(this.currentTurnIndex);
 
     return { ok: true, roundEnded: false, finishedNow };
   }
@@ -888,45 +930,18 @@ class DalmutiGame {
       playerName: currentPlayer.name,
     };
 
-    // Check if all other active players have passed since lastPlayPlayerId played
-    const activeOthers = this.players.filter(
-      (p) => p.hand.length > 0 && p.id !== this.lastPlayPlayerId
+    // Check if all other active players have passed in this trick
+    const eligibleOthers = this.players.filter(
+      (p) => p.hand.length > 0 && p.id !== this.lastPlayPlayerId && !this.passedSinceLastPlay.has(p.id)
     );
-    const allOthersPassed = activeOthers.every((p) => this.passedSinceLastPlay.has(p.id));
 
-    if (allOthersPassed) {
-      // Trick ends! Table clears.
-      const winner = this.getPlayer(this.lastPlayPlayerId);
-      let nextLeaderIdx;
-
-      if (winner && winner.hand.length > 0) {
-        nextLeaderIdx = this.getPlayerIndex(winner.id);
-        this.addLog(`✨ ${winner.name} 님이 트릭을 가져갑니다! 새로운 선공을 시작합니다.`, 'trick');
-      } else {
-        // Winner already went out; next active player clockwise after winner leads
-        nextLeaderIdx = this.findNextActiveIndex(this.lastPlaySeatIndex);
-        const nextLeader = this.players[nextLeaderIdx];
-        this.addLog(
-          `✨ 모두 패스! ${nextLeader.name} 님이 새로운 선공을 이어받습니다.`,
-          'trick'
-        );
-      }
-
-      this.table = null;
-      this.lastPlayPlayerId = null;
-      this.lastPlaySeatIndex = -1;
-      this.passedSinceLastPlay = new Set();
-      this.currentTurnIndex = nextLeaderIdx;
-      this.lastAction = {
-        type: 'trick_win',
-        winnerId: this.players[nextLeaderIdx].id,
-        winnerName: this.players[nextLeaderIdx].name,
-      };
+    if (eligibleOthers.length === 0) {
+      this.resolveTrickEnd();
       return { ok: true, trickCleared: true };
     }
 
-    // Otherwise advance to next active player
-    this.currentTurnIndex = this.findNextActiveIndex(this.currentTurnIndex);
+    // Advance to next active player who has NOT passed in this trick
+    this.currentTurnIndex = this.findNextEligibleInTrickIndex(this.currentTurnIndex);
     return { ok: true, trickCleared: false };
   }
 
