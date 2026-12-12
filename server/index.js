@@ -45,16 +45,18 @@ function getPublicRoomsList() {
   const list = [];
   for (const [code, room] of rooms.entries()) {
     if (!room.isPublic) continue;
-    const humanCount = room.game.players.filter((p) => !p.isBot && p.connected).length;
-    if (humanCount === 0) continue;
+    const humanPlayers = room.game.players.filter((p) => !p.isBot && p.connected).length;
+    const connectedSpectators = room.game.spectators.filter((s) => s.connected).length;
+    if (humanPlayers + connectedSpectators === 0) continue;
     list.push({
       roomCode: code,
       roomName: room.roomName,
       ruleMode: room.game.ruleMode,
       phase: room.game.phase,
       playerCount: room.game.players.length,
+      spectatorCount: room.game.spectators.length,
       maxPlayers: 8,
-      hostName: room.game.getPlayer(room.game.hostId)?.name || '호스트',
+      hostName: room.game.getMember(room.game.hostId)?.name || '호스트',
     });
   }
   return list;
@@ -71,6 +73,11 @@ function broadcastRoomState(roomCode) {
   for (const player of room.game.players) {
     if (!player.isBot && player.socketId && player.connected) {
       io.to(player.socketId).emit('game_state', room.game.getStateForPlayer(player.id));
+    }
+  }
+  for (const spec of room.game.spectators) {
+    if (spec.socketId && spec.connected) {
+      io.to(spec.socketId).emit('game_state', room.game.getStateForPlayer(spec.id));
     }
   }
   scheduleBotActions(roomCode);
@@ -90,8 +97,10 @@ function scheduleBotActions(roomCode) {
 
   const game = room.game;
 
-  // Check if any humans are still connected; if none, stop scheduling
-  const hasHumans = game.players.some((p) => !p.isBot && p.connected);
+  // Check if any humans (players or spectators) are still connected; if none, stop scheduling
+  const hasHumans =
+    game.players.some((p) => !p.isBot && p.connected) ||
+    game.spectators.some((s) => s.connected);
   if (!hasHumans) return;
 
   if (game.phase === 'revolution' && game.revolutionCandidateId) {
@@ -174,8 +183,10 @@ function scheduleBotActions(roomCode) {
 function cleanupRoomIfEmpty(roomCode) {
   const room = rooms.get(roomCode);
   if (!room) return;
-  const connectedHumans = room.game.players.filter((p) => !p.isBot && p.connected);
-  if (connectedHumans.length === 0) {
+  const connectedHumans =
+    room.game.players.filter((p) => !p.isBot && p.connected).length +
+    room.game.spectators.filter((s) => s.connected).length;
+  if (connectedHumans === 0) {
     clearBotTimer(room);
     rooms.delete(roomCode);
     broadcastRoomsList();
@@ -236,7 +247,7 @@ io.on('connection', (socket) => {
     broadcastRoomsList();
   });
 
-  socket.on('join_room', ({ roomCode, nickname }, cb) => {
+  socket.on('join_room', ({ roomCode, nickname, asSpectator = false }, cb) => {
     const code = String(roomCode || '').trim().toUpperCase();
     const room = rooms.get(code);
     if (!room) {
@@ -248,12 +259,16 @@ io.on('connection', (socket) => {
 
     const cleanNick = String(nickname || '').trim().slice(0, 14) || '방랑자';
     const playerId = generateId('u');
-    const res = room.game.addPlayer({
-      id: playerId,
-      name: cleanNick,
-      isBot: false,
-      socketId: socket.id,
-    });
+
+    // Automatically join as spectator if requested, or if game is already in progress, or if seats are full
+    const joinAsSpec =
+      Boolean(asSpectator) ||
+      room.game.phase !== 'lobby' ||
+      room.game.players.length >= 8;
+
+    const res = joinAsSpec
+      ? room.game.addSpectator({ id: playerId, name: cleanNick, socketId: socket.id })
+      : room.game.addPlayer({ id: playerId, name: cleanNick, isBot: false, socketId: socket.id });
 
     if (!res.ok) {
       if (typeof cb === 'function') cb({ ok: false, reason: res.reason });
@@ -264,11 +279,35 @@ io.on('connection', (socket) => {
     socket.join(code);
 
     if (typeof cb === 'function') {
-      cb({ ok: true, roomCode: code, playerId, roomName: room.roomName });
+      cb({
+        ok: true,
+        roomCode: code,
+        playerId,
+        roomName: room.roomName,
+        isSpectator: joinAsSpec,
+      });
     }
     socket.emit('chat_history', room.chat.slice(-40));
     broadcastRoomState(code);
     broadcastRoomsList();
+  });
+
+  socket.on('switch_seat_role', ({ to }, cb) => {
+    const session = socketSessions.get(socket.id);
+    if (!session) return;
+    const room = rooms.get(session.roomCode);
+    if (!room) return;
+
+    const res =
+      to === 'spectator'
+        ? room.game.switchToSpectator(session.playerId)
+        : room.game.switchToPlayer(session.playerId);
+
+    if (typeof cb === 'function') cb(res);
+    if (res.ok) {
+      broadcastRoomState(session.roomCode);
+      broadcastRoomsList();
+    }
   });
 
   socket.on('leave_room', () => {
@@ -484,16 +523,17 @@ io.on('connection', (socket) => {
     const room = rooms.get(session.roomCode);
     if (!room) return;
 
-    const player = room.game.getPlayer(session.playerId);
-    if (!player) return;
+    const member = room.game.getMember(session.playerId);
+    if (!member) return;
+    const isSpec = Boolean(room.game.getSpectator(session.playerId));
 
     const clean = String(text || '').trim().slice(0, 180);
     if (!clean) return;
 
     const msg = {
       id: generateId('m'),
-      playerId: player.id,
-      name: player.name,
+      playerId: member.id,
+      name: isSpec ? `👁️ ${member.name}` : member.name,
       text: clean,
       ts: Date.now(),
     };
@@ -507,12 +547,12 @@ io.on('connection', (socket) => {
     if (!session) return;
     const room = rooms.get(session.roomCode);
     if (!room) return;
-    const player = room.game.getPlayer(session.playerId);
-    if (!player) return;
+    const member = room.game.getMember(session.playerId);
+    if (!member) return;
 
     io.to(session.roomCode).emit('quick_reaction', {
-      playerId: player.id,
-      name: player.name,
+      playerId: member.id,
+      name: member.name,
       emoji: String(emoji || '👏').slice(0, 4),
       label: String(label || '').slice(0, 20),
     });

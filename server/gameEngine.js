@@ -119,6 +119,7 @@ class DalmutiGame {
     this.phase = 'lobby'; // 'lobby' | 'revolution' | 'taxation' | 'playing' | 'round_end'
     this.round = 0;
     this.players = []; // Ordered by seatIndex (0 = Great Dalmuti ... N-1 = Greater Peon)
+    this.spectators = []; // { id, name, socketId, connected }
     this.table = null; // { playRank, count, cards, playedById, playedByName }
     this.lastPlayPlayerId = null;
     this.lastPlaySeatIndex = -1;
@@ -177,7 +178,101 @@ class DalmutiGame {
     return { ok: true, player };
   }
 
+  addSpectator({ id, name, socketId = null }) {
+    if (this.spectators.some((s) => s.id === id) || this.players.some((p) => p.id === id)) {
+      return { ok: false, reason: '이미 방에 참가 중입니다.' };
+    }
+    const spectator = {
+      id,
+      name: name.trim().slice(0, 14) || '관전자',
+      socketId,
+      connected: true,
+    };
+    this.spectators.push(spectator);
+    this.addLog(`👁️ ${spectator.name} 님이 관전자로 입장했습니다.`, 'join');
+    return { ok: true, spectator };
+  }
+
+  getSpectator(spectatorId) {
+    return this.spectators.find((s) => s.id === spectatorId) || null;
+  }
+
+  getMember(memberId) {
+    return this.getPlayer(memberId) || this.getSpectator(memberId);
+  }
+
+  switchToSpectator(playerId) {
+    if (this.phase !== 'lobby') {
+      return { ok: false, reason: '대기실에서만 관전석으로 이동할 수 있습니다.' };
+    }
+    const idx = this.players.findIndex((p) => p.id === playerId);
+    if (idx === -1) return { ok: false, reason: '플레이어 목록에 없습니다.' };
+    const player = this.players[idx];
+    if (player.isBot) return { ok: false, reason: 'AI 봇은 관전할 수 없습니다.' };
+
+    this.players.splice(idx, 1);
+    this.spectators.push({
+      id: player.id,
+      name: player.name,
+      socketId: player.socketId,
+      connected: player.connected,
+    });
+    this.addLog(`👁️ ${player.name} 님이 관전석으로 이동했습니다.`, 'info');
+    return { ok: true };
+  }
+
+  switchToPlayer(spectatorId) {
+    if (this.phase !== 'lobby') {
+      return { ok: false, reason: '대기실에서만 플레이어로 참가할 수 있습니다.' };
+    }
+    if (this.players.length >= 8) {
+      return { ok: false, reason: '플레이어 자리가 가득 찼습니다. (최대 8명)' };
+    }
+    const idx = this.spectators.findIndex((s) => s.id === spectatorId);
+    if (idx === -1) return { ok: false, reason: '관전자 목록에 없습니다.' };
+    const spec = this.spectators[idx];
+
+    this.spectators.splice(idx, 1);
+    this.players.push({
+      id: spec.id,
+      name: spec.name,
+      isBot: false,
+      socketId: spec.socketId,
+      connected: spec.connected,
+      hand: [],
+      score: 0,
+      prevRole: null,
+      finishedRank: null,
+    });
+    this.addLog(`🪑 ${spec.name} 님이 플레이어로 참가했습니다.`, 'join');
+    return { ok: true };
+  }
+
+  reassignHostIfNeeded(leavingId) {
+    if (this.hostId !== leavingId) return;
+    const nextHumanPlayer = this.players.find((p) => !p.isBot && p.connected);
+    if (nextHumanPlayer) {
+      this.hostId = nextHumanPlayer.id;
+      return;
+    }
+    const nextSpectator = this.spectators.find((s) => s.connected);
+    if (nextSpectator) {
+      this.hostId = nextSpectator.id;
+      return;
+    }
+    this.hostId = this.players[0]?.id || null;
+  }
+
   removePlayer(playerId) {
+    // Check spectator list first
+    const specIdx = this.spectators.findIndex((s) => s.id === playerId);
+    if (specIdx !== -1) {
+      const removed = this.spectators.splice(specIdx, 1)[0];
+      this.addLog(`👁️ ${removed.name} 님이 관전을 종료했습니다.`, 'leave');
+      this.reassignHostIfNeeded(playerId);
+      return { ok: true, removed, convertedToBot: false, wasSpectator: true };
+    }
+
     const idx = this.players.findIndex((p) => p.id === playerId);
     if (idx === -1) return { ok: false };
 
@@ -185,10 +280,7 @@ class DalmutiGame {
     if (this.phase === 'lobby') {
       this.players.splice(idx, 1);
       this.addLog(`${removed.name} 님이 퇴장했습니다.`, 'leave');
-      if (this.hostId === playerId) {
-        const nextHuman = this.players.find((p) => !p.isBot);
-        this.hostId = nextHuman ? nextHuman.id : (this.players[0]?.id || null);
-      }
+      this.reassignHostIfNeeded(playerId);
       return { ok: true, removed, convertedToBot: false };
     }
 
@@ -200,10 +292,7 @@ class DalmutiGame {
       removed.name = `${removed.name}(AI)`;
     }
     this.addLog(`${removed.name} 님이 연결이 끊어져 AI가 대리 진행합니다.`, 'system');
-    if (this.hostId === playerId) {
-      const nextHuman = this.players.find((p) => !p.isBot && p.connected);
-      if (nextHuman) this.hostId = nextHuman.id;
-    }
+    this.reassignHostIfNeeded(playerId);
     return { ok: true, removed, convertedToBot: true };
   }
 
@@ -947,6 +1036,13 @@ class DalmutiGame {
       };
     }
 
+    const isSpectator = Boolean(!viewer && this.getSpectator(viewerId));
+    const spectatorsView = this.spectators.map((s) => ({
+      id: s.id,
+      name: s.name,
+      isHost: s.id === this.hostId,
+    }));
+
     return {
       roomCode: this.roomCode,
       hostId: this.hostId,
@@ -957,6 +1053,8 @@ class DalmutiGame {
       phase: this.phase,
       round: this.round,
       players: playersView,
+      spectators: spectatorsView,
+      isSpectator,
       myId: viewerId,
       myHand: viewer ? sortHand(viewer.hand, this.isReversed) : [],
       canDeclareHouseRevolution:

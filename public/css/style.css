@@ -487,6 +487,95 @@ select:focus {
   flex-wrap: wrap;
 }
 
+.join-btn-row {
+  display: flex;
+  gap: 8px;
+}
+
+.join-btn-row .btn {
+  flex: 1;
+}
+
+.room-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.spectators-box {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.spectators-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.spectators-header h4 {
+  font-size: 0.88rem;
+  color: #cbd5e1;
+}
+
+.spectators-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.spectator-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(99, 102, 241, 0.16);
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  color: #c7d2fe;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.spectator-chip.is-me {
+  border-color: var(--gold);
+  color: var(--gold-light);
+}
+
+.badge-spectator {
+  background: rgba(99, 102, 241, 0.22);
+  color: #c7d2fe;
+  border: 1px solid rgba(129, 140, 248, 0.45);
+}
+
+.spectator-dock-bar {
+  padding: 10px 14px;
+  background: rgba(99, 102, 241, 0.12);
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  border-radius: var(--radius-sm);
+}
+
+.spectator-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+  color: #e0e7ff;
+}
+
+.spectator-banner strong {
+  color: #a5b4fc;
+}
+
 .tribute-box {
   background: rgba(13, 20, 28, 0.72);
   border: 1px solid var(--border-gold);

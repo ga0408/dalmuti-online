@@ -90,11 +90,23 @@
       $('input-room-code').focus();
       return;
     }
-    joinRoomByCode(roomCode, nickname);
+    joinRoomByCode(roomCode, nickname, false);
   });
 
-  function joinRoomByCode(roomCode, nickname) {
-    socket.emit('join_room', { roomCode, nickname }, (res) => {
+  $('btn-spectate-room').addEventListener('click', () => {
+    const nickname = getNickname();
+    if (!nickname) return;
+    const roomCode = $('input-room-code').value.trim().toUpperCase();
+    if (!roomCode) {
+      showToast('관전할 방 코드를 입력해주세요.', true);
+      $('input-room-code').focus();
+      return;
+    }
+    joinRoomByCode(roomCode, nickname, true);
+  });
+
+  function joinRoomByCode(roomCode, nickname, asSpectator = false) {
+    socket.emit('join_room', { roomCode, nickname, asSpectator }, (res) => {
       if (!res.ok) {
         showToast(res.reason || '방 입장에 실패했습니다.', true);
         return;
@@ -102,6 +114,9 @@
       currentRoomName = res.roomName;
       clearChatBoxes();
       updateUrlRoom(res.roomCode);
+      if (res.isSpectator) {
+        showToast('👁️ 관전자로 입장했습니다!');
+      }
     });
   }
 
@@ -128,24 +143,32 @@
       const row = document.createElement('div');
       row.className = 'room-row';
       const inGame = r.phase !== 'lobby';
+      const canJoinPlay = !inGame && r.playerCount < 8;
       const ruleText = r.ruleMode === 'classic' ? '📜 정통 룰' : '🔥 우리룰';
+      const specText = r.spectatorCount > 0 ? ` · 👁️ ${r.spectatorCount}` : '';
       row.innerHTML = `
         <div class="room-row-info">
           <strong>${escapeHtml(r.roomName)}</strong>
-          <div class="room-row-meta">${ruleText} · 코드: ${escapeHtml(r.roomCode)} · 방장: ${escapeHtml(r.hostName)} · 인원: ${r.playerCount}/${r.maxPlayers} · ${inGame ? '게임 중' : '대기 중'}</div>
+          <div class="room-row-meta">${ruleText} · 코드: ${escapeHtml(r.roomCode)} · 방장: ${escapeHtml(r.hostName)} · 인원: ${r.playerCount}/${r.maxPlayers}${specText} · ${inGame ? '게임 중' : '대기 중'}</div>
         </div>
-        <button class="btn ${inGame ? 'btn-ghost' : 'btn-primary'} btn-sm" ${inGame || r.playerCount >= 8 ? 'disabled' : ''}>
-          ${inGame ? '진행 중' : '입장'}
-        </button>
+        <div class="room-row-actions">
+          ${canJoinPlay ? '<button class="btn btn-primary btn-sm btn-join-public">입장</button>' : ''}
+          <button class="btn btn-secondary btn-sm btn-spec-public">👁️ 관전</button>
+        </div>
       `;
-      const btn = row.querySelector('button');
-      if (!inGame && r.playerCount < 8) {
-        btn.addEventListener('click', () => {
+      const joinBtn = row.querySelector('.btn-join-public');
+      if (joinBtn) {
+        joinBtn.addEventListener('click', () => {
           const nickname = getNickname();
           if (!nickname) return;
-          joinRoomByCode(r.roomCode, nickname);
+          joinRoomByCode(r.roomCode, nickname, false);
         });
       }
+      row.querySelector('.btn-spec-public').addEventListener('click', () => {
+        const nickname = getNickname();
+        if (!nickname) return;
+        joinRoomByCode(r.roomCode, nickname, true);
+      });
       listEl.appendChild(row);
     });
   });
@@ -177,9 +200,21 @@
 
   $('btn-lobby-leave').addEventListener('click', leaveRoom);
   $('btn-game-leave').addEventListener('click', () => {
+    if (currentState && currentState.isSpectator) {
+      leaveRoom();
+      return;
+    }
     if (confirm('게임에서 나가시겠습니까? (진행 중 나가면 AI가 대리 진행합니다)')) {
       leaveRoom();
     }
+  });
+
+  $('btn-toggle-spectator').addEventListener('click', () => {
+    if (!currentState) return;
+    const to = currentState.isSpectator ? 'player' : 'spectator';
+    socket.emit('switch_seat_role', { to }, (res) => {
+      if (res && !res.ok) showToast(res.reason, true);
+    });
   });
 
   $('lobby-rule-select').addEventListener('change', (e) => {
@@ -607,6 +642,24 @@
       grid.appendChild(seat);
     }
 
+    // Render spectators box
+    const spectators = state.spectators || [];
+    $('lobby-spectator-count').textContent = spectators.length;
+    const specListEl = $('lobby-spectators-list');
+    if (spectators.length === 0) {
+      specListEl.innerHTML = '<span class="hint-inline">현재 관전자가 없습니다.</span>';
+    } else {
+      specListEl.innerHTML = spectators
+        .map(
+          (s) =>
+            `<span class="spectator-chip${s.id === state.myId ? ' is-me' : ''}">👁️ ${escapeHtml(s.name)}${s.isHost ? ' 👑' : ''}</span>`
+        )
+        .join('');
+    }
+    const toggleSpecBtn = $('btn-toggle-spectator');
+    toggleSpecBtn.textContent = state.isSpectator ? '🪑 플레이어로 참가' : '👁️ 관전석으로 이동';
+    toggleSpecBtn.disabled = state.isSpectator && state.players.length >= 8;
+
     renderTributePreview(state);
 
     $('lobby-host-controls').classList.toggle('hidden', !isHost);
@@ -627,6 +680,17 @@
     $('hud-rule-badge').textContent = isHouse ? '🔥 우리룰' : '📜 정통 룰';
     $('hud-rule-badge').className = `badge ${isHouse ? 'badge-crimson' : 'badge-dark'}`;
     $('hud-reversed-badge').classList.toggle('hidden', !state.isReversed);
+    const specBadge = $('hud-spectator-badge');
+    const specCount = (state.spectators || []).length;
+    if (state.isSpectator) {
+      specBadge.textContent = `👁️ 관전 중 (${specCount}명)`;
+      specBadge.classList.remove('hidden');
+    } else if (specCount > 0) {
+      specBadge.textContent = `👁️ 관전 ${specCount}명`;
+      specBadge.classList.remove('hidden');
+    } else {
+      specBadge.classList.add('hidden');
+    }
     document.querySelector('.game-stage').classList.toggle('reversed-mode', Boolean(state.isReversed));
 
     const phaseLabels = {
@@ -667,8 +731,13 @@
 
     const myIdx = state.players.findIndex((p) => p.id === state.myId);
     const ordered = [];
-    for (let offset = 1; offset < state.players.length; offset++) {
-      ordered.push(state.players[(myIdx + offset) % state.players.length]);
+    if (state.isSpectator || myIdx === -1) {
+      // Spectators see ALL players in seat order (1st -> last)
+      state.players.forEach((p) => ordered.push(p));
+    } else {
+      for (let offset = 1; offset < state.players.length; offset++) {
+        ordered.push(state.players[(myIdx + offset) % state.players.length]);
+      }
     }
 
     ordered.forEach((p) => {
@@ -854,6 +923,12 @@
   function renderHandAndControls() {
     if (!currentState) return;
     const state = currentState;
+
+    const isSpec = Boolean(state.isSpectator);
+    $('spectator-dock-bar').classList.toggle('hidden', !isSpec);
+    $('player-dock-main').classList.toggle('hidden', isSpec);
+    if (isSpec) return;
+
     const me = state.players.find((p) => p.id === state.myId);
 
     if (me) {

@@ -55,8 +55,11 @@
               <label for="input-room-code">6자리 방 코드</label>
               <input id="input-room-code" type="text" maxlength="6" placeholder="예: A7K9PQ" style="text-transform:uppercase; letter-spacing: 0.18em; font-weight:700;" />
             </div>
-            <p class="hint-text">친구에게 받은 초대 링크나 방 코드를 입력하세요.</p>
-            <button id="btn-join-room" class="btn btn-primary btn-full">방 입장하기</button>
+            <p class="hint-text">친구에게 받은 초대 링크나 방 코드를 입력하세요. (진행 중인 방도 관전 가능!)</p>
+            <div class="join-btn-row">
+              <button id="btn-join-room" class="btn btn-primary">방 입장하기</button>
+              <button id="btn-spectate-room" class="btn btn-secondary">👁️ 관전하기</button>
+            </div>
           </div>
         </div>
 
@@ -100,6 +103,17 @@
               <span class="hint-inline">최소 3명 · 권장 4~8명</span>
             </div>
             <div id="lobby-players-grid" class="lobby-players-grid"></div>
+
+            <!-- Spectators Box -->
+            <div class="spectators-box">
+              <div class="spectators-header">
+                <h4>👁️ 관전자 (<span id="lobby-spectator-count">0</span>명)</h4>
+                <button id="btn-toggle-spectator" class="btn btn-ghost btn-xs">👁️ 관전석으로 이동</button>
+              </div>
+              <div id="lobby-spectators-list" class="spectators-list">
+                <span class="hint-inline">현재 관전자가 없습니다.</span>
+              </div>
+            </div>
 
             <!-- Tribute Settings & Preview Panel -->
             <div class="tribute-box">
@@ -190,6 +204,7 @@
           <span id="hud-round" class="badge badge-gold">제 1 라운드</span>
           <span id="hud-rule-badge" class="badge badge-dark">🔥 우리룰</span>
           <span id="hud-reversed-badge" class="badge badge-reversed hidden">🔄 숫자 역전 (12 최강!)</span>
+          <span id="hud-spectator-badge" class="badge badge-spectator hidden">👁️ 관전 중</span>
           <span id="hud-room-code" class="badge badge-dark">------</span>
         </div>
         <div class="hud-center">
@@ -271,25 +286,34 @@
 
           <!-- Player Hand & Controls Dock -->
           <div class="player-dock">
-            <div class="dock-top-bar">
-              <div id="my-status-pill" class="my-status-pill">
-                <span id="my-role-badge" class="role-badge">👑 위대한 달무티</span>
-                <span id="my-name-label" class="my-name">나</span>
-                <span id="my-score-label" class="my-score">0점</span>
-                <span id="my-turn-indicator" class="turn-indicator hidden">✨ 내 차례!</span>
-              </div>
-
-              <div id="play-feedback" class="play-feedback">카드를 선택하세요</div>
-
-              <div class="action-buttons">
-                <button id="btn-house-revolution" class="btn btn-revolution hidden">🔥 레볼루션 선언!</button>
-                <button id="btn-clear-selection" class="btn btn-ghost btn-sm" disabled>선택 해제</button>
-                <button id="btn-pass" class="btn btn-secondary" disabled>패스</button>
-                <button id="btn-play" class="btn btn-gold" disabled>카드 내기</button>
+            <div id="spectator-dock-bar" class="spectator-dock-bar hidden">
+              <div class="spectator-banner">
+                <strong>👁️ 관전 모드</strong>
+                <span>현재 진행 중인 경기를 실시간으로 관전하고 있습니다. (채팅 & 감정표현 가능)</span>
               </div>
             </div>
 
-            <div id="my-hand" class="my-hand"></div>
+            <div id="player-dock-main">
+              <div class="dock-top-bar">
+                <div id="my-status-pill" class="my-status-pill">
+                  <span id="my-role-badge" class="role-badge">👑 위대한 달무티</span>
+                  <span id="my-name-label" class="my-name">나</span>
+                  <span id="my-score-label" class="my-score">0점</span>
+                  <span id="my-turn-indicator" class="turn-indicator hidden">✨ 내 차례!</span>
+                </div>
+
+                <div id="play-feedback" class="play-feedback">카드를 선택하세요</div>
+
+                <div class="action-buttons">
+                  <button id="btn-house-revolution" class="btn btn-revolution hidden">🔥 레볼루션 선언!</button>
+                  <button id="btn-clear-selection" class="btn btn-ghost btn-sm" disabled>선택 해제</button>
+                  <button id="btn-pass" class="btn btn-secondary" disabled>패스</button>
+                  <button id="btn-play" class="btn btn-gold" disabled>카드 내기</button>
+                </div>
+              </div>
+
+              <div id="my-hand" class="my-hand"></div>
+            </div>
 
             <div class="dock-bottom-bar">
               <div class="quick-reactions">

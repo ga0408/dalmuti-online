@@ -228,10 +228,41 @@ function testCustomTributeAndLobbyRankings() {
   console.log('✅ testCustomTributeAndLobbyRankings passed');
 }
 
+function testSpectatorFlow() {
+  const game = new DalmutiGame('SPEC01', 'p1', 'house');
+  game.addPlayer({ id: 'p1', name: 'P1', isBot: false });
+  game.addPlayer({ id: 'p2', name: 'P2', isBot: false });
+  game.addPlayer({ id: 'p3', name: 'P3', isBot: false });
+  game.addPlayer({ id: 'p4', name: 'P4', isBot: false });
+
+  // Switch p4 to spectator in lobby
+  assert.strictEqual(game.switchToSpectator('p4').ok, true);
+  assert.strictEqual(game.players.length, 3);
+  assert.strictEqual(game.spectators.length, 1);
+
+  // Switch back to player
+  assert.strictEqual(game.switchToPlayer('p4').ok, true);
+  assert.strictEqual(game.players.length, 4);
+  assert.strictEqual(game.spectators.length, 0);
+
+  // Start game, then join mid-game as spectator!
+  assert.strictEqual(game.startGame().ok, true);
+  assert.strictEqual(game.addSpectator({ id: 'spec1', name: 'Watcher' }).ok, true);
+
+  const specState = game.getStateForPlayer('spec1');
+  assert.strictEqual(specState.isSpectator, true);
+  assert.strictEqual(specState.myHand.length, 0, 'Spectator must not receive player cards');
+  assert.strictEqual(specState.players.length, 4, 'Spectator sees all 4 players');
+  assert.strictEqual(specState.spectators.length, 1);
+
+  console.log('✅ testSpectatorFlow passed');
+}
+
 testDeckComposition();
 testPlayValidation();
 testFullMultiRoundSimulation();
 testGreaterRevolutionReversesRanks();
 testHouseRuleRevolutionAndReversedRanks();
 testCustomTributeAndLobbyRankings();
+testSpectatorFlow();
 console.log('🎉 All Dalmuti engine tests passed!');
