@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css?v=4" />
+  <link rel="stylesheet" href="/css/style.css?v=5" />
 </head>
 <body>
   <div id="app">
@@ -84,6 +84,7 @@
             <div class="lobby-badges">
               <span class="badge badge-gold">대기실</span>
               <span id="lobby-rule-badge" class="badge badge-crimson">🔥 우리룰</span>
+              <span id="lobby-halo-badge" class="badge badge-gold">🌟 후광 ON</span>
             </div>
             <h2 id="lobby-room-name">왕궁 연회장</h2>
           </div>
@@ -173,6 +174,10 @@
                   <option value="house">🔥 우리룰 (숫자 역전)</option>
                   <option value="classic">📜 정통 룰</option>
                 </select>
+                <label class="halo-check-label" title="2라운드부터 1등이 먼저 완료하면 다음 선공을 꼴등에게 줍니다">
+                  <input id="check-halo-rule" type="checkbox" checked />
+                  <span>🌟 후광</span>
+                </label>
               </div>
               <button id="btn-reset-rankings" class="btn btn-ghost btn-sm hidden">🔄 순위 초기화</button>
               <button id="btn-add-bot" class="btn btn-secondary">🤖 AI 봇 추가</button>
@@ -410,6 +415,7 @@
           <ul>
             <li><strong>🔥 우리룰 (조커 2장 레볼루션 · 숫자 역전):</strong> 게임 중 <strong>자기 차례</strong>에 어릿광대(조커) 2장을 모두 가지고 있다면 <strong>레볼루션</strong>을 선언할 수 있습니다. 조커 2장을 소모하고 테이블이 초기화되며 내가 다시 선공을 잡습니다. 그 순간부터 라운드 끝까지 <strong>숫자 순위가 역전되어 12(농노)가 가장 강하고 1(달무티)이 가장 약한 카드</strong>가 됩니다!</li>
             <li><strong>📜 정통 룰 (세금 면제 혁명):</strong> 2라운드 이후 세금 징수 전, 어릿광대 2장을 보유한 플레이어가 혁명을 선언해 세금을 면제할 수 있습니다. 위대한 농노가 선언하면 <strong>대혁명</strong>으로 전원 신분이 뒤집힙니다.</li>
+            <li><strong>🌟 후광 (대기실 옵션):</strong> 2라운드부터 이전 판 <strong>1등(위대한 달무티)</strong>이 마지막 카드를 내고 가장 먼저 완료하면, 다음 선공이 <strong>꼴등(위대한 농노)</strong>에게 넘어갑니다!</li>
           </ul>
         </div>
       </div>
@@ -420,8 +426,8 @@
   <div id="toast-container" class="toast-container"></div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/js/sound.js?v=4"></script>
-  <script src="/js/cards.js?v=4"></script>
-  <script src="/js/app.js?v=4"></script>
+  <script src="/js/sound.js?v=5"></script>
+  <script src="/js/cards.js?v=5"></script>
+  <script src="/js/app.js?v=5"></script>
 </body>
 </html>

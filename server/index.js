@@ -460,6 +460,22 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('set_halo_rule', ({ enabled }, cb) => {
+    const session = socketSessions.get(socket.id);
+    if (!session) return;
+    const room = rooms.get(session.roomCode);
+    if (!room || room.game.hostId !== session.playerId) {
+      if (typeof cb === 'function') cb({ ok: false, reason: '방장만 후광 룰을 변경할 수 있습니다.' });
+      return;
+    }
+
+    const res = room.game.setHaloRule(enabled);
+    if (typeof cb === 'function') cb(res);
+    if (res.ok) {
+      broadcastRoomState(session.roomCode);
+    }
+  });
+
   socket.on('declare_in_game_revolution', (_payload, cb) => {
     const session = socketSessions.get(socket.id);
     if (!session) return;

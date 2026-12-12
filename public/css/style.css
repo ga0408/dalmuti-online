@@ -205,6 +205,20 @@ select:focus {
   font-size: 0.85rem;
 }
 
+.halo-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(234, 179, 8, 0.12);
+  border: 1px solid var(--border-gold);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--gold-light) !important;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
 .game-stage.reversed-mode {
   background: radial-gradient(ellipse at center, #4c1125 0%, #2b0917 62%, #14050c 100%);
 }

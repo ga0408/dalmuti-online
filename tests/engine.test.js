@@ -306,6 +306,48 @@ function testPassedPlayerSkippedUntilNewLead() {
   console.log('✅ testPassedPlayerSkippedUntilNewLead passed');
 }
 
+function testHaloRule() {
+  const game = new DalmutiGame('HALO01', 'p1', 'house');
+  for (let i = 1; i <= 4; i++) {
+    game.addPlayer({ id: `p${i}`, name: `P${i}`, isBot: false });
+  }
+  assert.strictEqual(game.haloRule, true, 'Halo rule should default ON in house mode');
+  game.setTaxConfig([]); // skip tax to test Round 2 directly
+
+  // Finish Round 1 -> order p1 (1st), p2 (2nd), p3 (3rd), p4 (4th/last)
+  game.startGame();
+  game.finishOrder = ['p1', 'p2', 'p3', 'p4'];
+  game.finishRound();
+
+  // Start Round 2 -> seat 0 is p1 (1st), seat 3 is p4 (last)
+  game.startNextRound();
+  assert.strictEqual(game.round, 2);
+  assert.strictEqual(game.phase, 'playing');
+  assert.strictEqual(game.players[0].id, 'p1');
+  assert.strictEqual(game.players[3].id, 'p4');
+
+  // Give p1 a single rank-1 card so p1 finishes 1st immediately
+  game.players[0].hand = [{ id: 'c_1_0', rank: 1 }];
+  game.players[1].hand = [{ id: 'c_8_0', rank: 8 }, { id: 'c_9_0', rank: 9 }];
+  game.players[2].hand = [{ id: 'c_7_0', rank: 7 }, { id: 'c_10_0', rank: 10 }];
+  game.players[3].hand = [{ id: 'c_11_0', rank: 11 }, { id: 'c_12_0', rank: 12 }];
+
+  // p1 plays last card (rank 1) and goes out 1st!
+  assert.strictEqual(game.playCards('p1', ['c_1_0']).ok, true);
+  assert.strictEqual(game.finishOrder[0], 'p1');
+
+  // p2, p3, p4 all pass -> Halo triggers -> p4 (last place, index 3) MUST get the next lead!
+  assert.strictEqual(game.passTurn('p2').ok, true);
+  assert.strictEqual(game.passTurn('p3').ok, true);
+  const res = game.passTurn('p4');
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.trickCleared, true);
+  assert.strictEqual(game.currentTurnIndex, 3, 'Halo rule must give next lead to last place (p4)');
+  assert.strictEqual(game.lastAction.type, 'halo');
+
+  console.log('✅ testHaloRule passed');
+}
+
 testDeckComposition();
 testPlayValidation();
 testFullMultiRoundSimulation();
@@ -314,4 +356,5 @@ testHouseRuleRevolutionAndReversedRanks();
 testCustomTributeAndLobbyRankings();
 testSpectatorFlow();
 testPassedPlayerSkippedUntilNewLead();
+testHaloRule();
 console.log('🎉 All Dalmuti engine tests passed!');

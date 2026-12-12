@@ -225,6 +225,12 @@
     });
   });
 
+  $('check-halo-rule').addEventListener('change', (e) => {
+    socket.emit('set_halo_rule', { enabled: e.target.checked }, (res) => {
+      if (res && !res.ok) showToast(res.reason, true);
+    });
+  });
+
   function emitTaxConfigFromUI() {
     const tierCount = Number($('tax-tier-count').value) || 0;
     const taxConfig = [];
@@ -508,7 +514,10 @@
       if (action.type === 'play') SoundFX.cardPlay(action.count);
       else if (action.type === 'pass') SoundFX.pass();
       else if (action.type === 'trick_win') SoundFX.trickWin();
-      else if (action.type === 'house_revolution') {
+      else if (action.type === 'halo') {
+        SoundFX.trickWin();
+        showToast(`🌟 후광 발동! 1등 ${action.byName} 님이 먼저 완료하여 꼴등 ${action.winnerName} 님이 선공을 받습니다!`);
+      } else if (action.type === 'house_revolution') {
         SoundFX.revolution();
         showToast(`🔥 레볼루션 발동! ${action.playerName} 님이 순위를 역전시켰습니다! (이제 12가 최강!)`);
       } else if (action.type === 'revolution' || action.type === 'greater_revolution') {
@@ -672,6 +681,10 @@
     ruleBadge.textContent = isHouse ? '🔥 우리룰 (숫자 역전)' : '📜 정통 룰';
     ruleBadge.className = `badge ${isHouse ? 'badge-crimson' : 'badge-dark'}`;
     $('lobby-rule-select').value = state.ruleMode || 'house';
+
+    const haloOn = Boolean(state.haloRule);
+    $('lobby-halo-badge').classList.toggle('hidden', !haloOn);
+    $('check-halo-rule').checked = haloOn;
 
     const isHost = state.hostId === state.myId;
     const grid = $('lobby-players-grid');

@@ -113,6 +113,7 @@ class DalmutiGame {
     this.roomCode = roomCode;
     this.hostId = hostId;
     this.ruleMode = ruleMode === 'classic' ? 'classic' : 'house'; // 'house' (우리룰) | 'classic' (정통 룰)
+    this.haloRule = this.ruleMode === 'house'; // ✨ 후광: 2라운드~ 1등(대달무티)이 먼저 완료 시 꼴등(대농노)에게 선공
     this.taxConfig = [2, 1]; // Array of tribute card counts per rank tier: index 0 = 1st<->last, index 1 = 2nd<->2nd-last, index 2 = 3rd<->3rd-last
     this.hasRankings = false; // True once at least 1 round finished so lobby shows rankings & next round applies tribute
     this.isReversed = false; // True after in-game Revolution in 'house' mode (12 > ... > 1)
@@ -489,6 +490,18 @@ class DalmutiGame {
     return { ok: true, ruleMode: this.ruleMode };
   }
 
+  setHaloRule(enabled) {
+    if (this.phase !== 'lobby') {
+      return { ok: false, reason: '대기실에서만 후광 룰을 변경할 수 있습니다.' };
+    }
+    this.haloRule = Boolean(enabled);
+    this.addLog(
+      `✨ 후광 룰이 [${this.haloRule ? '켜짐 (2R~ 1등 먼저 완료 시 꼴등 선공)' : '꺼짐'}]으로 변경되었습니다.`,
+      'system'
+    );
+    return { ok: true, haloRule: this.haloRule };
+  }
+
   /**
    * House rule ("우리룰"): On your turn during 'playing', if you hold both Jesters (rank 13),
    * declare Revolution! Consumes both Jesters, clears table, reverses card strength (12 > ... > 1),
@@ -792,13 +805,38 @@ class DalmutiGame {
     return -1;
   }
 
+  findLowestRankActiveIndex() {
+    for (let i = this.players.length - 1; i >= 0; i--) {
+      if (this.players[i].hand.length > 0) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
   resolveTrickEnd() {
     const winner = this.getPlayer(this.lastPlayPlayerId);
     let nextLeaderIdx;
+    let haloTriggered = false;
 
     if (winner && winner.hand.length > 0) {
       nextLeaderIdx = this.getPlayerIndex(winner.id);
       this.addLog(`✨ ${winner.name} 님이 트릭을 가져갑니다! 새로운 선공을 시작합니다.`, 'trick');
+    } else if (
+      this.haloRule &&
+      this.round >= 2 &&
+      winner &&
+      this.lastPlaySeatIndex === 0 &&
+      this.finishOrder[0] === winner.id
+    ) {
+      // ✨ 후광: 2라운드부터 1등(대달무티)이 가장 먼저 완료하면 꼴등(대농노)에게 선공!
+      nextLeaderIdx = this.findLowestRankActiveIndex();
+      haloTriggered = true;
+      const nextLeader = this.players[nextLeaderIdx];
+      this.addLog(
+        `🌟 후광 발동! 1등 ${winner.name} 님이 먼저 완료하여 꼴등 ${nextLeader.name} 님에게 선공이 넘어갑니다!`,
+        'finish'
+      );
     } else {
       nextLeaderIdx = this.findNextActiveIndex(this.lastPlaySeatIndex);
       const nextLeader = this.players[nextLeaderIdx];
@@ -813,11 +851,18 @@ class DalmutiGame {
     this.lastPlaySeatIndex = -1;
     this.passedSinceLastPlay = new Set();
     this.currentTurnIndex = nextLeaderIdx;
-    this.lastAction = {
-      type: 'trick_win',
-      winnerId: this.players[nextLeaderIdx].id,
-      winnerName: this.players[nextLeaderIdx].name,
-    };
+    this.lastAction = haloTriggered
+      ? {
+          type: 'halo',
+          byName: winner.name,
+          winnerId: this.players[nextLeaderIdx].id,
+          winnerName: this.players[nextLeaderIdx].name,
+        }
+      : {
+          type: 'trick_win',
+          winnerId: this.players[nextLeaderIdx].id,
+          winnerName: this.players[nextLeaderIdx].name,
+        };
   }
 
   playCards(playerId, cardIds) {
@@ -1062,6 +1107,7 @@ class DalmutiGame {
       roomCode: this.roomCode,
       hostId: this.hostId,
       ruleMode: this.ruleMode,
+      haloRule: this.haloRule,
       taxConfig: this.taxConfig,
       hasRankings: this.hasRankings,
       isReversed: this.isReversed,
