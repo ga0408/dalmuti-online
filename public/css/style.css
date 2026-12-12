@@ -574,6 +574,7 @@ select:focus {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
@@ -993,11 +994,12 @@ select:focus {
 .my-hand {
   display: flex;
   align-items: flex-end;
-  justify-content: center;
-  padding: 24px 8px 4px;
+  justify-content: safe center;
+  padding: 24px 12px 4px;
   min-height: 152px;
   overflow-x: auto;
   overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
 }
 
 .my-hand .dalmuti-card {
@@ -1166,6 +1168,25 @@ select:focus {
 .delta-same { color: var(--text-muted); }
 
 /* ==================== SIDEBAR ==================== */
+.btn-sidebar-toggle {
+  position: relative;
+}
+
+.unread-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--crimson);
+  box-shadow: 0 0 6px rgba(225, 29, 72, 0.8);
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
 .game-sidebar {
   width: 290px;
   background: #0f1720;
@@ -1180,12 +1201,13 @@ select:focus {
 }
 
 .sidebar-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  align-items: stretch;
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .sidebar-tab {
+  flex: 1;
   background: transparent;
   border: none;
   color: var(--text-muted);
@@ -1195,6 +1217,23 @@ select:focus {
   font-size: 0.86rem;
   cursor: pointer;
   border-bottom: 2px solid transparent;
+}
+
+.sidebar-close-btn {
+  display: none;
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  padding: 0 14px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sidebar-close-btn:hover {
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .sidebar-tab.active {
@@ -1336,31 +1375,201 @@ select:focus {
 
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 860px) {
+  .hide-mobile {
+    display: none;
+  }
+
   .home-grid,
   .lobby-main,
   .lobby-players-grid {
     grid-template-columns: 1fr;
   }
 
-  .game-sidebar {
-    position: fixed;
-    right: 0;
-    top: 48px;
-    bottom: 0;
-    z-index: 40;
-    box-shadow: -10px 0 30px rgba(0, 0, 0, 0.6);
+  .home-nick-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .game-hud {
+    padding: 7px 10px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .hud-brand {
+    font-size: 0.85rem;
+  }
+
+  .hud-center {
+    order: 3;
+    width: 100%;
+    text-align: center;
+    padding-top: 2px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .phase-banner {
+    font-size: 0.8rem;
+  }
+
+  #hud-room-code {
+    display: none;
+  }
+
+  .hud-left,
+  .hud-right {
+    gap: 5px;
+  }
+
+  .hud-left .badge {
+    padding: 3px 7px;
+    font-size: 0.7rem;
+  }
+
+  .opponents-bar {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 10px 4px;
+    gap: 8px;
+  }
+
+  .opponent-card {
+    min-width: 118px;
+    max-width: 138px;
+    padding: 6px 9px;
+    flex-shrink: 0;
+  }
+
+  .opp-name {
+    font-size: 0.82rem;
+  }
+
+  .royal-table {
+    min-height: 140px;
+    padding: 8px 10px;
+  }
+
+  .royal-table::before {
+    inset: 8px 12px;
+  }
+
+  .table-status {
+    font-size: 0.78rem;
+    padding: 4px 12px;
+    text-align: center;
+  }
+
+  .table-meta {
+    font-size: 0.74rem;
+    text-align: center;
+  }
+
+  .table-cards {
+    min-height: 98px;
+    gap: 5px;
+  }
+
+  .player-dock {
+    padding: 8px 10px 8px;
+    gap: 6px;
+  }
+
+  .dock-top-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .my-status-pill {
+    justify-content: space-between;
+  }
+
+  .play-feedback {
+    font-size: 0.78rem;
+    text-align: center;
+  }
+
+  .action-buttons {
+    display: flex;
+    width: 100%;
+    gap: 6px;
+  }
+
+  .action-buttons .btn {
+    flex: 1;
+    padding: 9px 10px;
+    font-size: 0.84rem;
+  }
+
+  .my-hand {
+    justify-content: flex-start;
+    padding: 20px 10px 4px;
+    min-height: 126px;
   }
 
   .dalmuti-card {
-    width: 72px;
-    height: 106px;
+    width: 68px;
+    height: 100px;
+    border-radius: 9px;
+  }
+
+  .card-num {
+    font-size: 0.9rem;
+  }
+
+  .card-emblem {
+    font-size: 1.4rem;
+  }
+
+  .card-name {
+    font-size: 0.68rem;
   }
 
   .my-hand .dalmuti-card {
-    margin-left: -22px;
+    margin-left: -18px;
   }
 
+  .my-hand .dalmuti-card:first-child {
+    margin-left: 0;
+  }
+
+  .dock-bottom-bar {
+    justify-content: center;
+  }
+
+  .reactions-label,
   .hand-tip {
     display: none;
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.58);
+    z-index: 55;
+  }
+
+  .game-sidebar {
+    position: fixed;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: min(85vw, 310px);
+    z-index: 60;
+    box-shadow: -10px 0 30px rgba(0, 0, 0, 0.7);
+  }
+
+  .sidebar-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .overlay-card {
+    padding: 18px 16px;
   }
 }

@@ -275,7 +275,9 @@
   // ==================== UI CONTROLS (SOUND, RULES, SIDEBAR, REACTIONS) ====================
   $('btn-toggle-sound').addEventListener('click', () => {
     const on = SoundFX.toggle();
-    $('btn-toggle-sound').textContent = on ? '🔊 효과음' : '🔇 음소거';
+    $('btn-toggle-sound').innerHTML = on
+      ? '🔊<span class="hide-mobile"> 효과음</span>'
+      : '🔇<span class="hide-mobile"> 음소거</span>';
   });
 
   function openRules() {
@@ -289,9 +291,29 @@
   $('btn-close-rules').addEventListener('click', closeRules);
   document.querySelector('#modal-rules .modal-backdrop').addEventListener('click', closeRules);
 
+  function setSidebarOpen(open) {
+    const sidebar = $('game-sidebar');
+    const backdrop = $('sidebar-backdrop');
+    sidebar.classList.toggle('collapsed', !open);
+    const isMobile = window.innerWidth <= 860;
+    backdrop.classList.toggle('hidden', !(open && isMobile));
+    if (open) {
+      $('chat-unread-dot').classList.add('hidden');
+    }
+  }
+
+  // Collapse sidebar by default on mobile so the game table is never blocked
+  if (window.innerWidth <= 860) {
+    setSidebarOpen(false);
+  }
+
   $('btn-toggle-sidebar').addEventListener('click', () => {
-    $('game-sidebar').classList.toggle('collapsed');
+    const isCollapsed = $('game-sidebar').classList.contains('collapsed');
+    setSidebarOpen(isCollapsed);
   });
+
+  $('btn-close-sidebar').addEventListener('click', () => setSidebarOpen(false));
+  $('sidebar-backdrop').addEventListener('click', () => setSidebarOpen(false));
 
   document.querySelectorAll('.sidebar-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
@@ -343,7 +365,12 @@
     (history || []).forEach(appendChatMsg);
   });
 
-  socket.on('chat_message', appendChatMsg);
+  socket.on('chat_message', (msg) => {
+    appendChatMsg(msg);
+    if ($('game-sidebar').classList.contains('collapsed') && currentState && msg.playerId !== currentState.myId) {
+      $('chat-unread-dot').classList.remove('hidden');
+    }
+  });
 
   function bindChatForm(formId, inputId) {
     $(formId).addEventListener('submit', (e) => {
@@ -376,6 +403,9 @@
       switchView('lobby');
       renderLobby(state);
     } else {
+      if (prevPhase === 'lobby' && window.innerWidth <= 860) {
+        setSidebarOpen(false);
+      }
       switchView('game');
       renderGame(state);
     }

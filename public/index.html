@@ -144,9 +144,12 @@
           <span id="hud-phase-banner" class="phase-banner">게임 진행 중</span>
         </div>
         <div class="hud-right">
-          <button id="btn-toggle-sound" class="btn btn-ghost btn-xs" title="효과음 켜기/끄기">🔊 효과음</button>
-          <button id="btn-game-rules" class="btn btn-ghost btn-xs">📜 규칙</button>
-          <button id="btn-toggle-sidebar" class="btn btn-ghost btn-xs">💬 채팅/로그</button>
+          <button id="btn-toggle-sound" class="btn btn-ghost btn-xs" title="효과음 켜기/끄기">🔊<span class="hide-mobile"> 효과음</span></button>
+          <button id="btn-game-rules" class="btn btn-ghost btn-xs" title="게임 규칙">📜<span class="hide-mobile"> 규칙</span></button>
+          <button id="btn-toggle-sidebar" class="btn btn-ghost btn-xs btn-sidebar-toggle" title="채팅 및 게임 로그">
+            💬<span class="hide-mobile"> 채팅/로그</span>
+            <span id="chat-unread-dot" class="unread-dot hidden"></span>
+          </button>
           <button id="btn-game-leave" class="btn btn-danger btn-xs">나가기</button>
         </div>
       </header>
@@ -250,11 +253,15 @@
           </div>
         </div>
 
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
         <!-- Collapsible Side Drawer (Chat + Log) -->
         <aside id="game-sidebar" class="game-sidebar">
           <div class="sidebar-tabs">
             <button class="sidebar-tab active" data-tab="chat">💬 채팅</button>
-            <button class="sidebar-tab" data-tab="log">📜 게임 로그</button>
+            <button class="sidebar-tab" data-tab="log">📜 로그</button>
+            <button id="btn-close-sidebar" class="sidebar-close-btn" title="닫기">✕</button>
           </div>
           <div id="tab-chat" class="sidebar-pane active">
             <div id="game-chat-messages" class="chat-messages"></div>
