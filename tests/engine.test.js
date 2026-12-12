@@ -188,9 +188,50 @@ function testHouseRuleRevolutionAndReversedRanks() {
   console.log('✅ testHouseRuleRevolutionAndReversedRanks passed');
 }
 
+function testCustomTributeAndLobbyRankings() {
+  const game = new DalmutiGame('TAX001', 'p1', 'house');
+  for (let i = 1; i <= 6; i++) {
+    game.addPlayer({ id: `p${i}`, name: `P${i}`, isBot: false });
+  }
+  // Configure 1st, 2nd, 3rd place tributes: [3, 2, 1]
+  assert.strictEqual(game.setTaxConfig([3, 2, 1]).ok, true);
+  assert.deepStrictEqual(game.taxConfig, [3, 2, 1]);
+
+  // Round 1: no tribute
+  game.startGame();
+  assert.strictEqual(game.phase, 'playing');
+  assert.strictEqual(game.round, 1);
+
+  // Finish round 1 with specific order
+  game.finishOrder = ['p6', 'p5', 'p4', 'p3', 'p2', 'p1'];
+  game.finishRound();
+  assert.strictEqual(game.hasRankings, true);
+
+  // Return to lobby: rankings must be preserved in seat order!
+  game.returnToLobby();
+  assert.strictEqual(game.phase, 'lobby');
+  assert.strictEqual(game.hasRankings, true);
+  assert.strictEqual(game.players[0].id, 'p6', '1st place must stay at seat 0 in lobby');
+  assert.strictEqual(game.players[5].id, 'p1', '6th place must stay at seat 5 in lobby');
+
+  // Start next round from lobby -> Round 2 enters taxation with 3 pairs [3, 2, 1]
+  game.startGame();
+  assert.strictEqual(game.round, 2);
+  assert.strictEqual(game.phase, 'taxation');
+  assert.strictEqual(game.taxState.pairs.length, 3);
+  assert.strictEqual(game.taxState.pairs[0].count, 3);
+  assert.strictEqual(game.taxState.pairs[0].dalmutiId, 'p6');
+  assert.strictEqual(game.taxState.pairs[0].peonId, 'p1');
+  assert.strictEqual(game.taxState.pairs[1].count, 2);
+  assert.strictEqual(game.taxState.pairs[2].count, 1);
+
+  console.log('✅ testCustomTributeAndLobbyRankings passed');
+}
+
 testDeckComposition();
 testPlayValidation();
 testFullMultiRoundSimulation();
 testGreaterRevolutionReversesRanks();
 testHouseRuleRevolutionAndReversedRanks();
+testCustomTributeAndLobbyRankings();
 console.log('🎉 All Dalmuti engine tests passed!');

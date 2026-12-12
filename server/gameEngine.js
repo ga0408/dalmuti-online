@@ -113,6 +113,8 @@ class DalmutiGame {
     this.roomCode = roomCode;
     this.hostId = hostId;
     this.ruleMode = ruleMode === 'classic' ? 'classic' : 'house'; // 'house' (우리룰) | 'classic' (정통 룰)
+    this.taxConfig = [2, 1]; // Array of tribute card counts per rank tier: index 0 = 1st<->last, index 1 = 2nd<->2nd-last, index 2 = 3rd<->3rd-last
+    this.hasRankings = false; // True once at least 1 round finished so lobby shows rankings & next round applies tribute
     this.isReversed = false; // True after in-game Revolution in 'house' mode (12 > ... > 1)
     this.phase = 'lobby'; // 'lobby' | 'revolution' | 'taxation' | 'playing' | 'round_end'
     this.round = 0;
@@ -221,16 +223,91 @@ class DalmutiGame {
       return { ok: false, reason: '최소 3명 이상의 플레이어가 필요합니다. (권장 4~8명)' };
     }
 
-    // Randomize initial seating (equivalent to initial card draw in Dalmuti)
-    this.players = shuffle(this.players);
+    if (!this.hasRankings) {
+      // First game: randomize initial seating, Round 1 has no tribute
+      this.players = shuffle(this.players);
+      this.round = 0;
+      this.players.forEach((p) => {
+        p.score = 0;
+        p.prevRole = null;
+      });
+      this.addLog('게임이 시작되었습니다! 첫 판은 공물 없이 초기 계급 추첨으로 진행됩니다.', 'system');
+    } else {
+      // Subsequent game from lobby: keep established rankings and apply tribute!
+      this.addLog('기존 순위를 유지한 채 다음 라운드를 시작합니다! (공물 적용)', 'system');
+    }
+
+    return this.startNextRound();
+  }
+
+  returnToLobby() {
+    if (this.phase === 'round_end' && this.finishOrder.length === this.players.length) {
+      const prevRoles = new Map();
+      this.players.forEach((p, idx) => {
+        prevRoles.set(p.id, getSeatRole(idx, this.players.length));
+      });
+      const byId = new Map(this.players.map((p) => [p.id, p]));
+      this.players = this.finishOrder.map((id) => {
+        const p = byId.get(id);
+        p.prevRole = prevRoles.get(id);
+        return p;
+      });
+      this.hasRankings = true;
+    }
+
+    this.phase = 'lobby';
+    this.table = null;
+    this.isReversed = false;
+    this.taxState = null;
+    this.revolutionCandidateId = null;
+    this.players.forEach((p) => {
+      p.hand = [];
+      p.finishedRank = null;
+    });
+    this.addLog(
+      this.hasRankings
+        ? '대기실로 돌아왔습니다. 이전 라운드 순위가 유지됩니다.'
+        : '대기실로 돌아왔습니다.',
+      'system'
+    );
+    return { ok: true };
+  }
+
+  resetRankings() {
+    if (this.phase !== 'lobby') {
+      return { ok: false, reason: '대기실에서만 순위를 초기화할 수 있습니다.' };
+    }
+    this.hasRankings = false;
     this.round = 0;
+    this.finishOrder = [];
+    this.roundHistory = [];
     this.players.forEach((p) => {
       p.score = 0;
       p.prevRole = null;
     });
+    this.addLog('🔄 순위와 점수가 초기화되었습니다. 다음 게임은 첫 판(공물 없음)으로 시작합니다.', 'system');
+    return { ok: true };
+  }
 
-    this.addLog('게임이 시작되었습니다! 초기 계급이 추첨되었습니다.', 'system');
-    return this.startNextRound();
+  setTaxConfig(config) {
+    if (this.phase !== 'lobby' && this.phase !== 'round_end') {
+      return { ok: false, reason: '대기실이나 라운드 종료 화면에서만 공물 설정을 변경할 수 있습니다.' };
+    }
+    if (!Array.isArray(config)) {
+      return { ok: false, reason: '유효하지 않은 공물 설정입니다.' };
+    }
+    // Up to 3 tiers (1st, 2nd, 3rd), each 1..4 cards
+    const sanitized = config
+      .slice(0, 3)
+      .map((n) => Math.max(1, Math.min(4, Math.floor(Number(n) || 1))));
+    this.taxConfig = sanitized;
+
+    const desc =
+      sanitized.length === 0
+        ? '공물 없음'
+        : sanitized.map((c, idx) => `${idx + 1}등(${c}장)`).join(', ');
+    this.addLog(`💰 공물 설정이 [${desc}]으로 변경되었습니다.`, 'tax');
+    return { ok: true, taxConfig: this.taxConfig };
   }
 
   startNextRound() {
@@ -465,46 +542,44 @@ class DalmutiGame {
 
   enterTaxationPhase() {
     const n = this.players.length;
+    const maxPairs = Math.floor(n / 2);
+    const activeTiers = Math.min(this.taxConfig.length, maxPairs);
     const pairs = [];
 
-    // Greater Dalmuti (0) <-> Greater Peon (n - 1): 2 cards
-    const greatDalmuti = this.players[0];
-    const greaterPeon = this.players[n - 1];
-    // Best cards for Peon: lowest rank numbers (1..12, Jesters 13 are worst so sorted last)
-    const peonBest2 = sortHand(greaterPeon.hand).slice(0, 2);
-    pairs.push({
-      tier: 'great',
-      dalmutiId: greatDalmuti.id,
-      dalmutiName: greatDalmuti.name,
-      peonId: greaterPeon.id,
-      peonName: greaterPeon.name,
-      count: 2,
-      peonCards: peonBest2,
-      dalmutiCards: null,
-      done: false,
-    });
+    for (let i = 0; i < activeTiers; i++) {
+      const count = this.taxConfig[i];
+      if (!count || count <= 0) continue;
 
-    // Lesser Dalmuti (1) <-> Lesser Peon (n - 2): 1 card (if n >= 4)
-    if (n >= 4) {
-      const lesserDalmuti = this.players[1];
-      const lesserPeon = this.players[n - 2];
-      const peonBest1 = sortHand(lesserPeon.hand).slice(0, 1);
+      const dalmuti = this.players[i];
+      const peon = this.players[n - 1 - i];
+      if (!dalmuti || !peon || dalmuti.id === peon.id) continue;
+
+      // Best cards for Peon: lowest rank numbers (1..12, Jesters 13 sorted last)
+      const peonBest = sortHand(peon.hand, false).slice(0, count);
       pairs.push({
-        tier: 'lesser',
-        dalmutiId: lesserDalmuti.id,
-        dalmutiName: lesserDalmuti.name,
-        peonId: lesserPeon.id,
-        peonName: lesserPeon.name,
-        count: 1,
-        peonCards: peonBest1,
+        tier: i + 1, // 1 = 1st<->last, 2 = 2nd<->2nd-last, 3 = 3rd<->3rd-last
+        dalmutiRank: i + 1,
+        peonRank: n - i,
+        dalmutiId: dalmuti.id,
+        dalmutiName: dalmuti.name,
+        peonId: peon.id,
+        peonName: peon.name,
+        count,
+        peonCards: peonBest,
         dalmutiCards: null,
         done: false,
       });
     }
 
+    if (pairs.length === 0) {
+      this.addLog('💰 공물 설정이 없어 바로 라운드를 시작합니다.', 'tax');
+      this.enterPlayingPhase();
+      return;
+    }
+
     this.phase = 'taxation';
     this.taxState = { pairs };
-    this.addLog('💰 세금 징수 단계입니다. 달무티가 농노에게 돌려줄 카드를 선택합니다.', 'tax');
+    this.addLog('💰 공물(세금) 교환 단계입니다. 상위 순위 플레이어가 돌려줄 카드를 선택합니다.', 'tax');
   }
 
   submitTaxReturn(dalmutiId, cardIds) {
@@ -768,6 +843,7 @@ class DalmutiGame {
 
   finishRound() {
     this.phase = 'round_end';
+    this.hasRankings = true;
     const n = this.players.length;
     const roundResults = this.finishOrder.map((id, rankIdx) => {
       const p = this.getPlayer(id);
@@ -811,7 +887,7 @@ class DalmutiGame {
       isBot: p.isBot,
       connected: p.connected,
       seatIndex: idx,
-      role: this.phase === 'lobby' ? null : getSeatRole(idx, n),
+      role: this.phase === 'lobby' && !this.hasRankings ? null : getSeatRole(idx, n),
       cardCount: p.hand.length,
       score: p.score,
       finishedRank: p.finishedRank,
@@ -826,6 +902,8 @@ class DalmutiGame {
       taxView = {
         pairs: this.taxState.pairs.map((pair) => ({
           tier: pair.tier,
+          dalmutiRank: pair.dalmutiRank,
+          peonRank: pair.peonRank,
           dalmutiId: pair.dalmutiId,
           dalmutiName: pair.dalmutiName,
           peonId: pair.peonId,
@@ -873,6 +951,8 @@ class DalmutiGame {
       roomCode: this.roomCode,
       hostId: this.hostId,
       ruleMode: this.ruleMode,
+      taxConfig: this.taxConfig,
+      hasRankings: this.hasRankings,
       isReversed: this.isReversed,
       phase: this.phase,
       round: this.round,

@@ -101,6 +101,57 @@
             </div>
             <div id="lobby-players-grid" class="lobby-players-grid"></div>
 
+            <!-- Tribute Settings & Preview Panel -->
+            <div class="tribute-box">
+              <div class="tribute-header">
+                <h4>💰 공물(세금) 설정 & 미리보기</h4>
+                <span id="lobby-round-status" class="badge badge-dark">첫 판 (공물 없음)</span>
+              </div>
+
+              <div id="tax-host-editor" class="tax-editor hidden">
+                <div class="tax-editor-row">
+                  <label for="tax-tier-count">공물 대상</label>
+                  <select id="tax-tier-count">
+                    <option value="0">공물 없음</option>
+                    <option value="1">1등만 받기 (1등 ↔ 꼴등)</option>
+                    <option value="2" selected>1, 2등 받기 (기본)</option>
+                    <option value="3">1, 2, 3등 받기 (6인+)</option>
+                  </select>
+                </div>
+                <div id="tax-counts-row" class="tax-counts-row">
+                  <div id="tax-count-wrap-0" class="tax-count-item">
+                    <label for="tax-count-0">👑 1등</label>
+                    <select id="tax-count-0">
+                      <option value="1">1장</option>
+                      <option value="2" selected>2장</option>
+                      <option value="3">3장</option>
+                      <option value="4">4장</option>
+                    </select>
+                  </div>
+                  <div id="tax-count-wrap-1" class="tax-count-item">
+                    <label for="tax-count-1">⚜️ 2등</label>
+                    <select id="tax-count-1">
+                      <option value="1" selected>1장</option>
+                      <option value="2">2장</option>
+                      <option value="3">3장</option>
+                      <option value="4">4장</option>
+                    </select>
+                  </div>
+                  <div id="tax-count-wrap-2" class="tax-count-item hidden">
+                    <label for="tax-count-2">🏅 3등</label>
+                    <select id="tax-count-2">
+                      <option value="1" selected>1장</option>
+                      <option value="2">2장</option>
+                      <option value="3">3장</option>
+                      <option value="4">4장</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div id="lobby-tribute-preview" class="tribute-preview"></div>
+            </div>
+
             <div id="lobby-host-controls" class="lobby-controls">
               <div class="lobby-rule-toggle">
                 <label for="lobby-rule-select">룰 설정:</label>
@@ -109,6 +160,7 @@
                   <option value="classic">📜 정통 룰</option>
                 </select>
               </div>
+              <button id="btn-reset-rankings" class="btn btn-ghost btn-sm hidden">🔄 순위 초기화</button>
               <button id="btn-add-bot" class="btn btn-secondary">🤖 AI 봇 추가</button>
               <button id="btn-start-game" class="btn btn-gold btn-lg">⚔️ 게임 시작</button>
             </div>
@@ -207,9 +259,10 @@
                 <div class="overlay-icon">🏆</div>
                 <h3 id="round-end-title">제 1 라운드 종료!</h3>
                 <div id="round-end-table" class="round-end-table"></div>
+                <div id="round-end-tribute-preview" class="round-end-tribute-preview"></div>
                 <div id="round-end-host-actions" class="overlay-actions hidden">
                   <button id="btn-next-round" class="btn btn-gold btn-lg">다음 라운드 시작</button>
-                  <button id="btn-back-lobby" class="btn btn-secondary">대기실로</button>
+                  <button id="btn-back-lobby" class="btn btn-secondary">대기실로 (순위/공물 설정)</button>
                 </div>
                 <p id="round-end-guest-wait" class="hint-text hidden">방장이 다음 라운드를 시작할 때까지 기다리는 중...</p>
               </div>

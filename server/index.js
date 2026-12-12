@@ -358,17 +358,42 @@ io.on('connection', (socket) => {
     if (!room || room.game.hostId !== session.playerId) return;
 
     clearBotTimer(room);
-    room.game.phase = 'lobby';
-    room.game.round = 0;
-    room.game.table = null;
-    room.game.players.forEach((p) => {
-      p.hand = [];
-      p.finishedRank = null;
-    });
-    room.game.addLog('대기실로 돌아왔습니다.', 'system');
+    room.game.returnToLobby();
     if (typeof cb === 'function') cb({ ok: true });
     broadcastRoomState(session.roomCode);
     broadcastRoomsList();
+  });
+
+  socket.on('set_tax_config', ({ taxConfig }, cb) => {
+    const session = socketSessions.get(socket.id);
+    if (!session) return;
+    const room = rooms.get(session.roomCode);
+    if (!room || room.game.hostId !== session.playerId) {
+      if (typeof cb === 'function') cb({ ok: false, reason: '방장만 공물 설정을 변경할 수 있습니다.' });
+      return;
+    }
+
+    const res = room.game.setTaxConfig(taxConfig);
+    if (typeof cb === 'function') cb(res);
+    if (res.ok) {
+      broadcastRoomState(session.roomCode);
+    }
+  });
+
+  socket.on('reset_rankings', (_payload, cb) => {
+    const session = socketSessions.get(socket.id);
+    if (!session) return;
+    const room = rooms.get(session.roomCode);
+    if (!room || room.game.hostId !== session.playerId) {
+      if (typeof cb === 'function') cb({ ok: false, reason: '방장만 순위를 초기화할 수 있습니다.' });
+      return;
+    }
+
+    const res = room.game.resetRankings();
+    if (typeof cb === 'function') cb(res);
+    if (res.ok) {
+      broadcastRoomState(session.roomCode);
+    }
   });
 
   socket.on('set_rule_mode', ({ ruleMode }, cb) => {

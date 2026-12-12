@@ -188,6 +188,33 @@
     });
   });
 
+  function emitTaxConfigFromUI() {
+    const tierCount = Number($('tax-tier-count').value) || 0;
+    const taxConfig = [];
+    for (let i = 0; i < tierCount; i++) {
+      taxConfig.push(Number($(`tax-count-${i}`).value) || 1);
+    }
+    socket.emit('set_tax_config', { taxConfig }, (res) => {
+      if (res && !res.ok) showToast(res.reason, true);
+    });
+  }
+
+  $('tax-tier-count').addEventListener('change', () => {
+    // When increasing tier count, give sensible defaults (1st:2, 2nd:1, 3rd:1)
+    emitTaxConfigFromUI();
+  });
+  [0, 1, 2].forEach((idx) => {
+    $(`tax-count-${idx}`).addEventListener('change', emitTaxConfigFromUI);
+  });
+
+  $('btn-reset-rankings').addEventListener('click', () => {
+    if (confirm('이전 라운드 순위와 점수를 초기화하고 첫 판(공물 없음)부터 다시 시작할까요?')) {
+      socket.emit('reset_rankings', {}, (res) => {
+        if (res && !res.ok) showToast(res.reason, true);
+      });
+    }
+  });
+
   $('btn-add-bot').addEventListener('click', () => {
     socket.emit('add_bot', {}, (res) => {
       if (res && !res.ok) showToast(res.reason, true);
@@ -448,6 +475,87 @@
     }
   }
 
+  function getRankEmoji(rankIdx, total) {
+    if (rankIdx === 0) return '👑';
+    if (rankIdx === 1) return '⚜️';
+    if (rankIdx === total - 1) return '⛓️';
+    if (rankIdx === total - 2 && total >= 4) return '🪓';
+    return '🏅';
+  }
+
+  function renderTributePreview(state) {
+    const taxConfig = state.taxConfig || [2, 1];
+    const isHost = state.hostId === state.myId;
+    const hasRankings = Boolean(state.hasRankings);
+    const n = state.players.length;
+    const maxPairs = Math.floor(n / 2);
+
+    // Status badge
+    const statusBadge = $('lobby-round-status');
+    if (hasRankings) {
+      statusBadge.textContent = `제 ${state.round + 1} 라운드 예정 · 공물 적용`;
+      statusBadge.className = 'badge badge-gold';
+    } else {
+      statusBadge.textContent = '첫 판 (1라운드는 공물 없음)';
+      statusBadge.className = 'badge badge-dark';
+    }
+
+    // Host editor controls
+    const editor = $('tax-host-editor');
+    editor.classList.toggle('hidden', !isHost);
+    if (isHost) {
+      $('tax-tier-count').value = String(taxConfig.length);
+      $('tax-counts-row').classList.toggle('hidden', taxConfig.length === 0);
+      [0, 1, 2].forEach((idx) => {
+        const wrap = $(`tax-count-wrap-${idx}`);
+        const sel = $(`tax-count-${idx}`);
+        const active = idx < taxConfig.length;
+        wrap.classList.toggle('hidden', !active);
+        if (active) sel.value = String(taxConfig[idx]);
+      });
+    }
+
+    // Preview list (visible to everyone!)
+    const previewEl = $('lobby-tribute-preview');
+    previewEl.innerHTML = '';
+
+    if (taxConfig.length === 0) {
+      previewEl.innerHTML = '<div class="tribute-note">공물 없이 모든 라운드를 진행합니다.</div>';
+      return;
+    }
+
+    const note = document.createElement('div');
+    note.className = 'tribute-note';
+    note.textContent = hasRankings
+      ? `다음 판(제 ${state.round + 1} 라운드) 시작 시 아래 공물이 교환됩니다:`
+      : '첫 판(1라운드)은 공물 없이 진행되며, 2라운드부터 아래 공물이 적용됩니다:';
+    previewEl.appendChild(note);
+
+    const tierLabels = ['👑 1등 ↔ ⛓️ 꼴등', '⚜️ 2등 ↔ 🪓 뒤에서 2등', '🏅 3등 ↔ 🪓 뒤에서 3등'];
+
+    taxConfig.forEach((count, i) => {
+      const row = document.createElement('div');
+      const applicable = i < maxPairs;
+      row.className = `tribute-row${applicable ? '' : ' inactive'}`;
+
+      if (hasRankings && applicable) {
+        const dalmuti = state.players[i];
+        const peon = state.players[n - 1 - i];
+        row.innerHTML = `
+          <span><strong>${getRankEmoji(i, n)} ${i + 1}등 ${escapeHtml(dalmuti.name)}</strong> ← <strong>${getRankEmoji(n - 1 - i, n)} ${n - i}등 ${escapeHtml(peon.name)}</strong></span>
+          <span class="tribute-count-pill">최고 카드 ${count}장</span>
+        `;
+      } else {
+        const minPlayersNeeded = (i + 1) * 2;
+        row.innerHTML = `
+          <span><strong>${tierLabels[i] || `${i + 1}등 ↔ 뒤에서 ${i + 1}등`}</strong>${applicable ? '' : ` <span class="hint-inline">(${minPlayersNeeded}인 이상 적용)</span>`}</span>
+          <span class="tribute-count-pill">${count}장 교환</span>
+        `;
+      }
+      previewEl.appendChild(row);
+    });
+  }
+
   function renderLobby(state) {
     $('lobby-room-name').textContent = currentRoomName || `방 ${state.roomCode}`;
     $('lobby-room-code').textContent = state.roomCode;
@@ -468,12 +576,16 @@
       const seat = document.createElement('div');
       if (p) {
         seat.className = `lobby-seat${p.id === state.myId ? ' is-me' : ''}`;
+        const rankHtml = state.hasRankings
+          ? `<span class="seat-rank-badge">${getRankEmoji(i, state.players.length)} ${i + 1}등${p.role ? ` · ${p.role.shortName}` : ''}</span>`
+          : '';
+        const scoreText = state.hasRankings ? ` · ${p.score}점` : '';
         seat.innerHTML = `
           <div class="seat-left">
             <div class="seat-avatar">${p.isBot ? '🤖' : (p.isHost ? '👑' : '🧑')}</div>
             <div>
-              <strong>${escapeHtml(p.name)}</strong>
-              <div class="hint-inline">${p.isHost ? '방장' : (p.isBot ? 'AI 봇' : '플레이어')}</div>
+              <div>${rankHtml}<strong>${escapeHtml(p.name)}</strong></div>
+              <div class="hint-inline">${p.isHost ? '방장' : (p.isBot ? 'AI 봇' : '플레이어')}${scoreText}</div>
             </div>
           </div>
           ${isHost && p.isBot ? `<button class="btn btn-ghost btn-xs remove-bot-btn">제거</button>` : ''}
@@ -495,10 +607,16 @@
       grid.appendChild(seat);
     }
 
+    renderTributePreview(state);
+
     $('lobby-host-controls').classList.toggle('hidden', !isHost);
     $('lobby-guest-notice').classList.toggle('hidden', isHost);
+    $('btn-reset-rankings').classList.toggle('hidden', !(isHost && state.hasRankings));
     $('btn-add-bot').disabled = state.players.length >= 8;
     $('btn-start-game').disabled = state.players.length < 3;
+    $('btn-start-game').textContent = state.hasRankings
+      ? `⚔️ 제 ${state.round + 1} 라운드 시작`
+      : '⚔️ 게임 시작';
   }
 
   function renderGame(state) {
@@ -649,7 +767,10 @@
     state.tax.pairs.forEach((pair) => {
       const row = document.createElement('div');
       row.className = 'tax-pair-row';
-      const label = pair.tier === 'great' ? '👑 대달무티 ↔ ⛓️ 대농노 (2장)' : '⚜️ 소달무티 ↔ 🪓 소농노 (1장)';
+      const dRank = pair.dalmutiRank || (pair.tier === 'great' ? 1 : 2);
+      const pRank = pair.peonRank || state.players.length;
+      const emoji = dRank === 1 ? '👑' : (dRank === 2 ? '⚜️' : '🏅');
+      const label = `${emoji} ${dRank}등 ↔ ${pRank}등 (${pair.count}장)`;
       row.innerHTML = `
         <span><strong>${label}</strong> · ${escapeHtml(pair.dalmutiName)} ↔ ${escapeHtml(pair.peonName)}</span>
         <span class="badge ${pair.done ? 'badge-gold' : 'badge-dark'}">${pair.done ? '완료' : '선택 중'}</span>
@@ -704,6 +825,26 @@
       `;
       tableEl.appendChild(row);
     });
+
+    // Next round tribute preview right on Round End screen
+    const previewBox = $('round-end-tribute-preview');
+    const taxConfig = state.taxConfig || [2, 1];
+    const results = state.latestRoundResults;
+    const maxPairs = Math.floor(results.length / 2);
+    const activeCount = Math.min(taxConfig.length, maxPairs);
+    if (activeCount === 0) {
+      previewBox.innerHTML = '<strong>💰 다음 라운드 공물:</strong> 없음';
+    } else {
+      const lines = ['<strong>💰 다음 라운드 공물 예정:</strong>'];
+      for (let i = 0; i < activeCount; i++) {
+        const dalmuti = results[i];
+        const peon = results[results.length - 1 - i];
+        lines.push(
+          `<div>${getRankEmoji(i, results.length)} ${i + 1}등 <strong>${escapeHtml(dalmuti.name)}</strong> ← 최고 카드 <strong>${taxConfig[i]}장</strong> ← ${results.length - i}등 <strong>${escapeHtml(peon.name)}</strong></div>`
+        );
+      }
+      previewBox.innerHTML = lines.join('');
+    }
 
     const isHost = state.hostId === state.myId;
     $('round-end-host-actions').classList.toggle('hidden', !isHost);
