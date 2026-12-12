@@ -7,6 +7,8 @@
   let selectedCardIds = new Set();
   let lastRenderedActionKey = null;
   let wasMyTurn = false;
+  let turnBannerTimer = null;
+  const BASE_TITLE = '달무티 온라인 | The Great Dalmuti';
 
   // DOM helpers
   const $ = (id) => document.getElementById(id);
@@ -516,12 +518,56 @@
     const isMyTurnNow = state.phase === 'playing' && state.currentTurnPlayerId === state.myId;
     if (isMyTurnNow && !wasMyTurn) {
       SoundFX.yourTurn();
+      triggerYourTurnEffect(state);
+    }
+    if (!isMyTurnNow) {
+      document.title = BASE_TITLE;
     }
     wasMyTurn = isMyTurnNow;
 
     if (prevPhase !== 'taxation' && state.phase === 'taxation') {
       SoundFX.tax();
     }
+  }
+
+  function triggerYourTurnEffect(state) {
+    document.title = '⚡ [내 차례!] 달무티 온라인';
+    if (navigator.vibrate) {
+      try {
+        navigator.vibrate([80, 50, 120]);
+      } catch (_e) {}
+    }
+
+    const banner = $('your-turn-banner');
+    const sub = $('your-turn-sub');
+    if (!banner) return;
+
+    if (state.canDeclareHouseRevolution) {
+      sub.textContent = '🃏 조커 2장 보유! 레볼루션 선언 가능!';
+    } else if (!state.table) {
+      sub.textContent = state.isReversed
+        ? '🔄 역전 선공! 12가 최강입니다!'
+        : '👑 선공 차례! 원하는 계급을 내세요!';
+    } else {
+      sub.textContent = state.isReversed
+        ? `🔄 역전! ${state.table.playRank}보다 높은 숫자 ${state.table.count}장!`
+        : `${state.table.playRank}보다 낮은 숫자 ${state.table.count}장 내기!`;
+    }
+
+    // Restart CSS animation cleanly
+    banner.classList.remove('hidden');
+    const inner = banner.querySelector('.your-turn-inner');
+    if (inner) {
+      inner.style.animation = 'none';
+      // Force reflow
+      void inner.offsetWidth;
+      inner.style.animation = '';
+    }
+
+    if (turnBannerTimer) clearTimeout(turnBannerTimer);
+    turnBannerTimer = setTimeout(() => {
+      banner.classList.add('hidden');
+    }, 1600);
   }
 
   function getRankEmoji(rankIdx, total) {
@@ -716,6 +762,11 @@
       round_end: '🏆 라운드 종료',
     };
     $('hud-phase-banner').textContent = phaseLabels[state.phase] || '';
+
+    // Turn glow & spotlight effects
+    const isMyTurn = state.phase === 'playing' && state.currentTurnPlayerId === state.myId;
+    $('turn-edge-glow').classList.toggle('hidden', !isMyTurn);
+    document.querySelector('.player-dock').classList.toggle('my-turn-active', isMyTurn);
 
     // Opponents bar (everyone except me, ordered clockwise from after me)
     renderOpponents(state);

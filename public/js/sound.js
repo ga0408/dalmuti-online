@@ -59,8 +59,9 @@ const SoundFX = (() => {
       playTone(659.25, 0.18, 'triangle', 0.1, 0.09);
     },
     yourTurn() {
-      playTone(587.33, 0.1, 'sine', 0.07, 0);
-      playTone(880, 0.16, 'sine', 0.08, 0.08);
+      playTone(523.25, 0.11, 'triangle', 0.12, 0);
+      playTone(659.25, 0.12, 'triangle', 0.13, 0.08);
+      playTone(1046.5, 0.24, 'triangle', 0.15, 0.16);
     },
     tax() {
       playTone(784, 0.12, 'sine', 0.09, 0);

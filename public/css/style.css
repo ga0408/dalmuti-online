@@ -1145,6 +1145,146 @@ select:focus {
   border-radius: 999px;
 }
 
+/* ==================== DRAMATIC YOUR-TURN EFFECTS ==================== */
+.turn-edge-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+  box-shadow:
+    inset 0 0 38px rgba(250, 204, 21, 0.55),
+    inset 0 0 90px rgba(234, 179, 8, 0.28);
+  border: 3px solid rgba(253, 224, 71, 0.75);
+  animation: edgePulseGold 1.4s ease-in-out infinite;
+}
+
+.game-stage.reversed-mode .turn-edge-glow {
+  box-shadow:
+    inset 0 0 42px rgba(251, 113, 133, 0.65),
+    inset 0 0 95px rgba(225, 29, 72, 0.35);
+  border-color: rgba(253, 164, 175, 0.85);
+}
+
+@keyframes edgePulseGold {
+  0%, 100% {
+    opacity: 0.65;
+    box-shadow:
+      inset 0 0 28px rgba(250, 204, 21, 0.45),
+      inset 0 0 70px rgba(234, 179, 8, 0.2);
+  }
+  50% {
+    opacity: 1;
+    box-shadow:
+      inset 0 0 54px rgba(253, 224, 71, 0.85),
+      inset 0 0 120px rgba(245, 158, 11, 0.45);
+  }
+}
+
+.your-turn-banner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 35;
+}
+
+.your-turn-inner {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 42px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(24, 16, 4, 0.94), rgba(66, 38, 4, 0.94));
+  border: 2px solid #fde047;
+  box-shadow:
+    0 0 35px rgba(250, 204, 21, 0.85),
+    0 0 80px rgba(245, 158, 11, 0.55),
+    inset 0 0 24px rgba(253, 224, 71, 0.3);
+  text-align: center;
+  animation: turnSplashAnim 1.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.your-turn-inner::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 80%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: skewX(-25deg);
+  animation: turnShimmer 0.9s ease-out 0.15s forwards;
+}
+
+.your-turn-kicker {
+  font-family: 'Cinzel', sans-serif;
+  font-size: clamp(1.3rem, 4vw, 1.9rem);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  background: linear-gradient(180deg, #fffbeb 0%, #fde047 50%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(250, 204, 21, 0.7));
+}
+
+.your-turn-sub {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #fef3c7;
+  margin-top: 2px;
+}
+
+@keyframes turnSplashAnim {
+  0% {
+    opacity: 0;
+    transform: scale(0.55) translateY(20px);
+  }
+  16% {
+    opacity: 1;
+    transform: scale(1.08) translateY(0);
+  }
+  26% {
+    transform: scale(1) translateY(0);
+  }
+  78% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12) translateY(-16px);
+  }
+}
+
+@keyframes turnShimmer {
+  to {
+    left: 160%;
+  }
+}
+
+.player-dock.my-turn-active {
+  border-top: 3px solid #fde047;
+  background: linear-gradient(180deg, rgba(48, 34, 6, 0.95) 0%, rgba(12, 18, 24, 0.96) 100%);
+  box-shadow:
+    0 -8px 34px rgba(250, 204, 21, 0.45),
+    inset 0 2px 24px rgba(253, 224, 71, 0.22);
+  animation: dockTurnPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes dockTurnPulse {
+  0%, 100% {
+    box-shadow:
+      0 -6px 24px rgba(250, 204, 21, 0.35),
+      inset 0 2px 16px rgba(253, 224, 71, 0.16);
+  }
+  50% {
+    box-shadow:
+      0 -12px 44px rgba(253, 224, 71, 0.7),
+      inset 0 2px 30px rgba(253, 224, 71, 0.32);
+  }
+}
+
 /* ==================== PLAYER DOCK ==================== */
 .player-dock {
   background: rgba(9, 15, 20, 0.9);
