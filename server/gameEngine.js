@@ -658,6 +658,12 @@ class DalmutiGame {
 
       // Best cards for Peon: lowest rank numbers (1..12, Jesters 13 sorted last)
       const peonBest = sortHand(peon.hand, false).slice(0, count);
+      const peonBestIds = new Set(peonBest.map((c) => c.id));
+
+      // Transfer Peon's best cards into Dalmuti's hand IMMEDIATELY so Dalmuti chooses from full hand (including received cards!)
+      peon.hand = peon.hand.filter((c) => !peonBestIds.has(c.id));
+      dalmuti.hand = sortHand([...dalmuti.hand, ...peonBest], false);
+
       pairs.push({
         tier: i + 1, // 1 = 1st<->last, 2 = 2nd<->2nd-last, 3 = 3rd<->3rd-last
         dalmutiRank: i + 1,
@@ -706,6 +712,7 @@ class DalmutiGame {
     }
 
     const dalmuti = this.getPlayer(dalmutiId);
+    const peon = this.getPlayer(pair.peonId);
     const handMap = new Map(dalmuti.hand.map((c) => [c.id, c]));
     const selected = [];
     for (const id of cardIds) {
@@ -714,7 +721,12 @@ class DalmutiGame {
       selected.push(card);
     }
 
-    pair.dalmutiCards = sortHand(selected);
+    // Transfer Dalmuti's chosen return cards to Peon immediately
+    const returnIdSet = new Set(cardIds);
+    dalmuti.hand = sortHand(dalmuti.hand.filter((c) => !returnIdSet.has(c.id)), false);
+    peon.hand = sortHand([...peon.hand, ...selected], false);
+
+    pair.dalmutiCards = sortHand(selected, false);
     pair.done = true;
 
     // Check if all tax pairs are done
@@ -726,23 +738,12 @@ class DalmutiGame {
   }
 
   executeTaxSwap() {
-    const summaries = [];
-    for (const pair of this.taxState.pairs) {
-      const dalmuti = this.getPlayer(pair.dalmutiId);
-      const peon = this.getPlayer(pair.peonId);
-
-      const peonCardIds = new Set(pair.peonCards.map((c) => c.id));
-      const dalmutiCardIds = new Set(pair.dalmutiCards.map((c) => c.id));
-
-      // Remove swapped cards
-      peon.hand = peon.hand.filter((c) => !peonCardIds.has(c.id));
-      dalmuti.hand = dalmuti.hand.filter((c) => !dalmutiCardIds.has(c.id));
-
-      // Add swapped cards
-      dalmuti.hand = sortHand([...dalmuti.hand, ...pair.peonCards]);
-      peon.hand = sortHand([...peon.hand, ...pair.dalmutiCards]);
-
-      summaries.push({
+    const summaries = this.taxState.pairs.map((pair) => {
+      this.addLog(
+        `💰 ${pair.peonName} ↔ ${pair.dalmutiName} 공물 교환 완료 (${pair.count}장)`,
+        'tax'
+      );
+      return {
         tier: pair.tier,
         dalmutiId: pair.dalmutiId,
         dalmutiName: pair.dalmutiName,
@@ -751,13 +752,8 @@ class DalmutiGame {
         count: pair.count,
         peonCards: pair.peonCards,
         dalmutiCards: pair.dalmutiCards,
-      });
-
-      this.addLog(
-        `💰 ${pair.peonName} ↔ ${pair.dalmutiName} 세금 교환 완료 (${pair.count}장)`,
-        'tax'
-      );
-    }
+      };
+    });
 
     this.lastTaxSummary = summaries;
     this.taxState = null;

@@ -950,11 +950,11 @@
 
     if (myPair) {
       promptEl.classList.remove('hidden');
-      $('tax-prompt-text').textContent = `${myPair.peonName} 님에게서 가장 작은 숫자 ${myPair.count}장을 공물로 받습니다:`;
+      $('tax-prompt-text').textContent = `${myPair.peonName} 님의 가장 작은 숫자 ${myPair.count}장이 내 손패에 들어왔습니다! (받은 패 포함해 돌려줄 ${myPair.count}장을 선택하세요)`;
       const preview = $('tax-received-preview');
       preview.innerHTML = '';
       (myPair.peonCards || []).forEach((c) => {
-        preview.appendChild(createCardElement(c, { small: true, badgeText: '공물' }));
+        preview.appendChild(createCardElement(c, { small: true, badgeText: '받음' }));
       });
       $('btn-tax-submit').disabled = selectedCardIds.size !== myPair.count;
       $('btn-tax-submit').textContent = `공물 교환 확정 (${selectedCardIds.size}/${myPair.count}장)`;
@@ -1052,6 +1052,10 @@
     const isMyTurn = state.phase === 'playing' && state.currentTurnPlayerId === state.myId;
     const canInteract = isMyTurn || Boolean(pendingTax);
 
+    const receivedTaxIds = new Set(
+      pendingTax && pendingTax.peonCards ? pendingTax.peonCards.map((c) => c.id) : []
+    );
+
     if (state.myHand.length === 0) {
       const msg = document.createElement('div');
       msg.className = 'hand-empty-msg';
@@ -1064,6 +1068,7 @@
         const cardEl = createCardElement(card, {
           selected: selectedCardIds.has(card.id),
           interactive: true,
+          badgeText: receivedTaxIds.has(card.id) ? '받음' : null,
         });
 
         cardEl.addEventListener('click', () => {

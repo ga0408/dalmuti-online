@@ -225,6 +225,20 @@ function testCustomTributeAndLobbyRankings() {
   assert.strictEqual(game.taxState.pairs[1].count, 2);
   assert.strictEqual(game.taxState.pairs[2].count, 1);
 
+  // Verify Dalmuti ALREADY has the received peon cards in hand before choosing return cards!
+  const p6 = game.getPlayer('p6');
+  const p1 = game.getPlayer('p1');
+  const receivedIds = game.taxState.pairs[0].peonCards.map((c) => c.id);
+  for (const id of receivedIds) {
+    assert(p6.hand.some((c) => c.id === id), 'Received tribute card must already be in Dalmuti hand');
+    assert(!p1.hand.some((c) => c.id === id), 'Tribute card must already be removed from Peon hand');
+  }
+
+  // Dalmuti can even return one of the received cards along with other cards!
+  const returnSelection = [receivedIds[0], p6.hand.find((c) => !receivedIds.includes(c.id)).id, receivedIds[1]];
+  assert.strictEqual(game.submitTaxReturn('p6', returnSelection).ok, true);
+  assert(p1.hand.some((c) => c.id === receivedIds[0]), 'Returned card must be transferred back to Peon');
+
   console.log('✅ testCustomTributeAndLobbyRankings passed');
 }
 
