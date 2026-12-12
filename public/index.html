@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css?v=3" />
+  <link rel="stylesheet" href="/css/style.css?v=4" />
 </head>
 <body>
   <div id="app">
@@ -268,13 +268,21 @@
             <div id="overlay-tax" class="table-overlay hidden">
               <div class="overlay-card tax-card">
                 <div class="overlay-icon">💰</div>
-                <h3>세금 징수 단계</h3>
+                <h3>공물(세금) 교환 단계</h3>
                 <div id="tax-pairs-status" class="tax-pairs-status"></div>
                 <div id="tax-my-prompt" class="tax-my-prompt hidden">
                   <p id="tax-prompt-text"></p>
                   <div id="tax-received-preview" class="tax-received-preview"></div>
-                  <p class="tax-instruction">아래 손패에서 돌려줄 카드를 선택한 뒤 확정하세요.</p>
-                  <button id="btn-tax-submit" class="btn btn-gold" disabled>세금 교환 확정</button>
+                  <p class="tax-instruction">아래 손패에서 돌려줄 카드(아무 카드나 가능)를 선택한 뒤 <strong>공물 교환 확정</strong>을 누르세요.</p>
+                  <button id="btn-tax-submit" class="btn btn-gold" disabled>공물 교환 확정</button>
+                </div>
+                <div id="tax-peon-notice" class="tax-my-prompt hidden">
+                  <p id="tax-peon-text"></p>
+                  <div id="tax-peon-preview" class="tax-received-preview"></div>
+                  <p class="hint-text">가장 작은 숫자가 자동으로 바쳐집니다. 상대방이 돌려줄 카드를 고르면 자동으로 시작됩니다.</p>
+                </div>
+                <div id="tax-waiting-notice" class="tax-my-prompt hidden">
+                  <p class="hint-text">✅ 선택 완료! 다른 순위의 공물 교환이 끝나면 자동으로 라운드가 시작됩니다...</p>
                 </div>
               </div>
             </div>
@@ -412,8 +420,8 @@
   <div id="toast-container" class="toast-container"></div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/js/sound.js?v=3"></script>
-  <script src="/js/cards.js?v=3"></script>
-  <script src="/js/app.js?v=3"></script>
+  <script src="/js/sound.js?v=4"></script>
+  <script src="/js/cards.js?v=4"></script>
+  <script src="/js/app.js?v=4"></script>
 </body>
 </html>

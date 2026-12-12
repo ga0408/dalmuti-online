@@ -284,6 +284,14 @@
   $('btn-play').addEventListener('click', () => {
     if (!currentState || selectedCardIds.size === 0) return;
     const ids = Array.from(selectedCardIds);
+
+    // During taxation, the main gold button also submits the tax return!
+    const pendingTax = getMyPendingTaxPair(currentState);
+    if (pendingTax) {
+      submitTaxCards(ids);
+      return;
+    }
+
     socket.emit('play_cards', { cardIds: ids }, (res) => {
       if (res && !res.ok) {
         showToast(res.reason, true);
@@ -312,16 +320,19 @@
     });
   });
 
-  $('btn-tax-submit').addEventListener('click', () => {
-    const ids = Array.from(selectedCardIds);
+  function submitTaxCards(ids) {
     socket.emit('submit_tax', { cardIds: ids }, (res) => {
       if (res && !res.ok) {
         showToast(res.reason, true);
       } else {
         selectedCardIds.clear();
-        showToast('세금 교환 카드를 제출했습니다!');
+        showToast('💰 공물 교환 카드를 제출했습니다!');
       }
     });
+  }
+
+  $('btn-tax-submit').addEventListener('click', () => {
+    submitTaxCards(Array.from(selectedCardIds));
   });
 
   $('btn-next-round').addEventListener('click', () => {
@@ -913,19 +924,37 @@
     });
 
     const myPair = getMyPendingTaxPair(state);
+    const myDonePair = state.tax.pairs.find((p) => p.dalmutiId === state.myId && p.done);
+    const myPeonPair = state.tax.pairs.find((p) => p.peonId === state.myId);
+
     const promptEl = $('tax-my-prompt');
+    const peonNoticeEl = $('tax-peon-notice');
+    const waitNoticeEl = $('tax-waiting-notice');
+
+    promptEl.classList.add('hidden');
+    peonNoticeEl.classList.add('hidden');
+    waitNoticeEl.classList.add('hidden');
+
     if (myPair) {
       promptEl.classList.remove('hidden');
-      $('tax-prompt-text').textContent = `${myPair.peonName} 님에게서 아래 최고의 카드 ${myPair.count}장을 세금으로 받습니다:`;
+      $('tax-prompt-text').textContent = `${myPair.peonName} 님에게서 가장 작은 숫자 ${myPair.count}장을 공물로 받습니다:`;
       const preview = $('tax-received-preview');
       preview.innerHTML = '';
       (myPair.peonCards || []).forEach((c) => {
-        preview.appendChild(createCardElement(c, { small: true, badgeText: '세금' }));
+        preview.appendChild(createCardElement(c, { small: true, badgeText: '공물' }));
       });
       $('btn-tax-submit').disabled = selectedCardIds.size !== myPair.count;
-      $('btn-tax-submit').textContent = `세금 교환 확정 (${selectedCardIds.size}/${myPair.count}장 선택됨)`;
-    } else {
-      promptEl.classList.add('hidden');
+      $('btn-tax-submit').textContent = `공물 교환 확정 (${selectedCardIds.size}/${myPair.count}장)`;
+    } else if (myDonePair) {
+      waitNoticeEl.classList.remove('hidden');
+    } else if (myPeonPair) {
+      peonNoticeEl.classList.remove('hidden');
+      $('tax-peon-text').textContent = `${myPeonPair.dalmutiName} 님에게 아래 가장 작은 숫자 ${myPeonPair.count}장이 자동 납부됩니다:`;
+      const preview = $('tax-peon-preview');
+      preview.innerHTML = '';
+      (myPeonPair.peonCards || []).forEach((c) => {
+        preview.appendChild(createCardElement(c, { small: true, badgeText: '자동' }));
+      });
     }
   }
 
@@ -1048,13 +1077,26 @@
     revBtn.classList.toggle('hidden', !state.canDeclareHouseRevolution);
 
     if (pendingTax) {
-      playBtn.disabled = true;
+      const ready = selectedCardIds.size === pendingTax.count;
+      playBtn.disabled = !ready;
+      playBtn.textContent = `💰 공물 확정 (${selectedCardIds.size}/${pendingTax.count})`;
       passBtn.disabled = true;
       feedbackEl.className = 'play-feedback valid';
-      feedbackEl.textContent = `💰 세금 돌려줄 카드 ${pendingTax.count}장을 선택하세요 (${selectedCardIds.size}/${pendingTax.count})`;
-      // Also update tax overlay button state
-      $('btn-tax-submit').disabled = selectedCardIds.size !== pendingTax.count;
-      $('btn-tax-submit').textContent = `세금 교환 확정 (${selectedCardIds.size}/${pendingTax.count}장 선택됨)`;
+      feedbackEl.textContent = ready
+        ? `✅ ${pendingTax.count}장 선택 완료! [💰 공물 확정] 버튼을 누르세요.`
+        : `💰 돌려줄 카드(아무 카드나) ${pendingTax.count}장을 선택하세요 (${selectedCardIds.size}/${pendingTax.count})`;
+      $('btn-tax-submit').disabled = !ready;
+      $('btn-tax-submit').textContent = `공물 교환 확정 (${selectedCardIds.size}/${pendingTax.count}장)`;
+      return;
+    }
+
+    playBtn.textContent = '카드 내기';
+
+    if (state.phase === 'taxation') {
+      playBtn.disabled = true;
+      passBtn.disabled = true;
+      feedbackEl.className = 'play-feedback';
+      feedbackEl.textContent = '💰 공물 교환이 완료되기를 기다리는 중...';
       return;
     }
 
@@ -1100,6 +1142,9 @@
   }
 
   function toggleCardSelection(card, pendingTax) {
+    if (currentState && currentState.phase === 'taxation' && !pendingTax) {
+      return;
+    }
     SoundFX.select();
     if (selectedCardIds.has(card.id)) {
       selectedCardIds.delete(card.id);
